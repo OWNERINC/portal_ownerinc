@@ -22,6 +22,8 @@ serviços usados pelos colaboradores. Ele não faz parte do Ownerinc Brain e nã
   (Maio 2026)**. Capa local, player YouTube somente após clique, sem autoplay.
   Atalhos compactos para Conhecimento, Notificações, Pages e Meu Perfil ficam
   abaixo do Código; ferramentas e Admin respeitam o acesso efetivo da conta.
+  Em Ferramentas, administradores encontram Campanhas de e-mail, que abre o
+  painel de campanhas e resultados do Resend com o login individual do serviço.
 - Código de Ética em destaque imediatamente após o vídeo, antes dos atalhos
   e das notificações.
   Na Base, recebe prioridade entre os resultados elegíveis, respeitando busca,
