@@ -191,7 +191,10 @@ appendLinks(quickLinks, links);
 const tools = [];
 if (user.autocard_access === true) tools.push(['layout-template', 'AutoCard', './autocard.html']);
 if (user.pos_cards_access === true) tools.push(['badge-check', 'Cards Pós', './cards-pos.html']);
-if (user.role === 'admin') tools.push(['settings-2', 'Admin', './admin.html']);
+if (user.role === 'admin') {
+  tools.push(['megaphone', 'Campanhas de e-mail', 'https://resend.com/broadcasts']);
+  tools.push(['settings-2', 'Admin', './admin.html']);
+}
 const toolsSection = document.getElementById('dashboard-tools');
 if (toolsSection) {
   toolsSection.hidden = tools.length === 0;

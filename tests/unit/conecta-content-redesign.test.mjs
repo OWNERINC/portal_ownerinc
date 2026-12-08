@@ -180,11 +180,12 @@ test('dashboard names are trimmed to the first word, tolerate missing values and
 });
 
 test('dashboard compact links retain named destinations; tools follow strict verified profile flags and admin role', async t => {
+  const broadcasts = 'https://resend.com/broadcasts';
   for (const [user, permitted] of [
     [{ role: 'user' }, []],
-    [{ role: 'admin' }, ['./admin.html']],
-    [{ role: 'admin', permissions: { superAdmin: true }, autocard_access: true, pos_cards_access: true }, ['./autocard.html', './cards-pos.html', './admin.html']],
-    [{ role: 'admin', permissions: { superAdmin: true }, autocard_access: false, pos_cards_access: false }, ['./admin.html']],
+    [{ role: 'admin' }, [broadcasts, './admin.html']],
+    [{ role: 'admin', permissions: { superAdmin: true }, autocard_access: true, pos_cards_access: true }, ['./autocard.html', './cards-pos.html', broadcasts, './admin.html']],
+    [{ role: 'admin', permissions: { superAdmin: true }, autocard_access: false, pos_cards_access: false }, [broadcasts, './admin.html']],
     [{ role: 'user', autocard_access: true }, ['./autocard.html']],
     [{ role: 'user', pos_cards_access: true }, ['./cards-pos.html']],
     [{ role: 'user', autocard_access: 'true', pos_cards_access: 1, permissions: { superAdmin: true } }, []],
@@ -198,7 +199,11 @@ test('dashboard compact links retain named destinations; tools follow strict ver
       assert.equal(link.querySelector('.dashboard-area-card-copy').children.length, 1);
       assert.equal(link.querySelector('a'), null, 'links cannot be nested');
     }
-    assert.deepEqual(h.node('tool-links').querySelectorAll('a').map(link => link.getAttribute('href')), permitted);
+    const toolLinks = h.node('tool-links').querySelectorAll('a');
+    assert.deepEqual(toolLinks.map(link => link.getAttribute('href')), permitted);
+    if (user.role === 'admin') {
+      assert.equal(toolLinks.find(link => link.getAttribute('href') === broadcasts).textContent, 'Campanhas de e-mail');
+    }
     assert.equal(h.node('dashboard-tools').hidden, permitted.length === 0);
     assert.equal(h.requests.some(request => /academy|users\/me/.test(request.path)), false);
   }
