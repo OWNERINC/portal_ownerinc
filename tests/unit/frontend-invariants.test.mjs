@@ -535,7 +535,7 @@ test('authenticated shell is generated from one static build source', async () =
   assert.match(generator, /generated:portal-sidebar/);
   assert.match(generator, /generated:portal-topbar/);
   assert.match(generator, /id="btn-new"/);
-  assert.match(generator, /id="btn-new-reminder"/);
+  assert.doesNotMatch(generator, /id="btn-new-reminder"/, 'monthly creation belongs to the Notifications page, not the global shell');
   assert.doesNotMatch(generator.match(/const pages = \[[\s\S]*?\n\];/)?.[0] || '', /benefits|solides/i);
   for (const page of ['dashboard', 'knowledge', 'reminders', 'academy', 'benefits', 'profile', 'admin', 'autocard', 'cards-pos', 'solides']) {
     const html = await readFile(`public/${page}.html`, 'utf8');

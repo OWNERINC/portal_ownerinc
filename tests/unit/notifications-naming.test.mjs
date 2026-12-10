@@ -22,15 +22,15 @@ test('public pages and notification UI modules use Notificações without renami
   const page = await readFile('public/reminders.html', 'utf8');
   assert.match(page, /<title>Notificações — Conecta Ownerinc<\/title>/);
   assert.match(page, /<h1>Notificações<\/h1>/);
-  assert.match(page, /id="btn-new-reminder"[^>]*>Nova notificação<\/button>/);
-  assert.match(page, /id="modal-reminder-title">Nova notificação<\/span>/);
+  assert.match(page, /id="btn-new-reminder"[^>]*>Criar notificação mensal<\/button>/);
+  assert.match(page, /id="modal-reminder-title">Criar notificação mensal<\/span>/);
   assert.match(page, /id="reminders-tbody"/);
   const module = await readFile('public/js/reminders.js', 'utf8');
   for (const copy of [
     'Nenhuma notificação cadastrada.', 'Detalhe da notificação',
     'Esta notificação não está disponível para sua conta.',
     'Não foi possível carregar as notificações.', 'Editar notificação',
-    'Excluir esta notificação?', 'Notificação excluída.',
+    'Excluir a notificação mensal “${reminder.title}”?', 'Notificação excluída.',
     'Notificação atualizada.', 'Notificação criada.',
   ]) assert.ok(module.includes(copy), copy);
   assert.ok(module.includes("'/api/reminders'"));

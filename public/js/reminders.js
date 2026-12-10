@@ -11,7 +11,7 @@ pageScope.cleanup(() => { ++remindersRequest; ++deliveriesRequest; ++cronRequest
 const canManage = can(user, 'manageReminders');
 if (canManage) {
   document.getElementById('btn-new-reminder').style.display = '';
-  document.getElementById('th-actions').textContent = 'Ações';
+  document.getElementById('th-actions').hidden = false;
   document.getElementById('delivery-manager').hidden = false;
 }
 
@@ -79,7 +79,7 @@ function tableState(message, retry) {
     if (retry) tableStateNode.append(document.createElement('br'), element('button', { className: 'btn btn-ghost', type: 'button', text: 'Tentar novamente', on: { click: retry } }));
   }
   if (tableWrapper) tableWrapper.hidden = true;
-  const cell = element('td', { colspan: '6', className: 'empty-state', text: message });
+  const cell = element('td', { colspan: canManage ? '6' : '5', className: 'empty-state', text: message });
   if (retry) {
     cell.append(document.createElement('br'), element('button', { className: 'btn btn-ghost', type: 'button', text: 'Tentar novamente', on: { click: retry } }));
   }
@@ -90,54 +90,74 @@ function targetLabel(target) {
   if (target === 'all') return 'Todos';
   if (target === 'pj') return 'Apenas PJ';
   if (target === 'clt') return 'Apenas CLT';
-  return Array.isArray(target) ? `${target.length} usuários específicos` : 'Específicos';
+  return Array.isArray(target) ? target.length === 1 ? '1 pessoa' : `${target.length} pessoas` : 'Pessoas selecionadas';
 }
 
-function addCell(row, text, className) {
-  const cell = element('td');
-  cell.append(className ? element('span', { className, text }) : document.createTextNode(text));
+function channelLabel(channel) {
+  return ({ email: 'E-mail', whatsapp: 'WhatsApp' })[channel] || channel || '—';
+}
+
+function addCell(row, key, label, text, className) {
+  const cell = element('td', { role: 'cell', className: `col-${key}` });
+  cell.append(element('span', { className: 'compact-label', 'aria-hidden': 'true', text: label }),
+    typeof text === 'string' ? element('span', { className, text }) : text);
   row.append(cell);
 }
 
+function focusRow(id, index = 0) {
+  if (!pageScope.active) return;
+  const locate = key => key && document.getElementById(`reminder-${key}`)?.querySelector('a, button');
+  const fallback = reminders[Math.min(index, reminders.length - 1)]?.id;
+  const target = tableWrapper.hidden ? tableStateNode : (locate(id) || locate(fallback) || tableWrapper);
+  target?.focus();
+}
+
+function clearDetail() {
+  pageScope.history.replaceState(window.history.state, '', location.pathname + location.search);
+  loadReminderDetail();
+}
+
+function openTitle(event, id, href) {
+  if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey || event.button !== 0) return;
+  event.preventDefault();
+  if (id !== reminderIdFromHash()) pageScope.history.pushState(window.history.state, '', href);
+  loadReminderDetail();
+}
+
 function renderTable() {
-  if (!reminders.length) return tableState('Nenhuma notificação cadastrada.');
+  if (!reminders.length) return tableState(canManage ? 'Nenhuma notificação cadastrada.' : 'Nenhuma notificação disponível para você.');
   if (tableStateNode) { tableStateNode.hidden = true; clear(tableStateNode); }
   if (tableWrapper) tableWrapper.hidden = false;
   clear(tbody);
   reminders.forEach(reminder => {
-    const row = element('tr');
-    const contentHref = reminderContentHref(reminder);
+    const row = element('tr', { role: 'row' });
+    const contentHref = reminder.active || reminder.once_state === 'cancelled' ? reminderContentHref(reminder) : null;
     const titleContent = element('strong', { text: reminder.title });
-    const title = element('td', { className: 'break-text' }, [contentHref
-      ? element('a', { href: contentHref, 'aria-label': `Abrir conteúdo: ${reminder.title}` }, titleContent)
+    const title = element('td', { role: 'cell', className: 'col-title break-text' }, [contentHref
+      ? element('a', { href: contentHref, id: `title-${reminder.id}`, 'aria-label': `Abrir conteúdo: ${reminder.title}`,
+        on: { click: e => openTitle(e, reminder.id, contentHref) } }, titleContent)
       : titleContent]);
-    if (contentHref) row.id = `reminder-${reminder.id.toLowerCase()}`;
+    if (UUID_PATTERN.test(reminder.id)) row.id = `reminder-${reminder.id.toLowerCase()}`;
     const content = element('div', { className: 'table-detail reminder-content' });
     if (reminder.description) content.append(element('p', { text: reminder.description }));
     if (content.childNodes.length) title.append(content);
     row.append(title);
-    addCell(row, reminder.scheduled_at ? `${formatTimestamp(reminder.scheduled_at)} (SP)` : `Dia ${reminder.trigger_day}`);
-    addCell(row, reminder.personal ? 'Para você' : targetLabel(reminder.target_users));
-    addCell(row, reminder.channel || '—', 'badge badge-gray');
+    addCell(row, 'when', 'Agendamento', reminder.scheduled_at ? `${formatTimestamp(reminder.scheduled_at)} (SP)` : `Dia ${reminder.trigger_day} de cada mês`);
+    addCell(row, 'who', 'Destinatários', reminder.personal ? 'Para você' : targetLabel(reminder.target_users));
+    addCell(row, 'channel', 'Canal', channelLabel(reminder.channel));
     const state = { pending: 'Na fila', processing: 'Em processamento', completed: 'Processado', cancelled: 'Cancelado' };
-    addCell(row, state[reminder.once_state] || (reminder.active ? 'Ativo' : 'Inativo'), `badge ${reminder.active ? 'badge-green' : 'badge-gray'}`);
-    const actions = element('td', { className: 'table-actions' });
+    addCell(row, 'state', 'Situação do aviso', state[reminder.once_state] || (reminder.active ? 'Ativo' : 'Inativo'), `badge ${!reminder.once_state && reminder.active ? 'badge-green' : 'badge-gray'}`);
+    const actions = element('div', { className: 'reminder-action-group' });
     if (canManage && reminder.once_state === 'pending') actions.append(element('button', {
       type: 'button', className: 'btn btn-ghost btn-sm', text: 'Cancelar envio',
-      on: { click: async () => {
-        if (!window.confirm(`Cancelar o envio de “${reminder.title}”?`)) return;
-        try {
-          await fetchAPI(`/api/reminders/${encodeURIComponent(reminder.id)}/cancel`, { method: 'POST' });
-          showToast('Envio cancelado.');
-        } catch (e) { showToast(e.message); }
-        await loadReminders();
-      } },
+      'aria-label': `Cancelar envio: ${reminder.title}`,
+      on: { click: e => changeRow(reminder, 'cancel', e.currentTarget) },
     }));
     if (canManage && !reminder.scheduled_at) actions.append(
       element('button', { className: 'btn btn-ghost btn-sm', type: 'button', text: 'Editar', 'aria-label': `Editar notificação: ${reminder.title}`, on: { click: () => editReminder(reminder) } }),
-      element('button', { className: 'btn btn-danger btn-sm', type: 'button', text: 'Excluir', 'aria-label': `Excluir notificação: ${reminder.title}`, on: { click: () => deleteReminder(reminder.id) } }),
+      element('button', { className: 'btn btn-danger-ghost btn-sm', type: 'button', text: 'Excluir', 'aria-label': `Excluir notificação: ${reminder.title}`, on: { click: e => changeRow(reminder, 'delete', e.currentTarget) } }),
     );
-    row.append(actions);
+    if (canManage) row.append(element('td', { role: 'cell', className: 'col-actions' }, actions));
     tbody.append(row);
   });
   if (!remindersPagination) return;
@@ -189,6 +209,8 @@ async function loadReminderDetail() {
   const requestToken = ++reminderDetailRequest;
   if (!id) {
     reminderDetail.hidden = true;
+    reminderDetailTitle.textContent = 'Detalhe da notificação';
+    reminderDetailMeta.textContent = '';
     clear(reminderDetailContent);
     return;
   }
@@ -274,24 +296,27 @@ async function loadDeliveryManager(filters = readDeliveryFilters(), requestPage 
     }
     clear(deliveriesBody);
     if (!loaded.length) {
-      deliveriesBody.append(element('tr', {}, element('td', { colspan: '7', className: 'empty-state', text: 'Nenhuma entrega registrada.' })));
+      const filtered = Object.values(filters).some(Boolean);
+      deliveriesBody.append(element('tr', {}, element('td', { colspan: '7', className: 'empty-state',
+        text: filtered ? 'Nenhuma entrega para estes filtros. Altere os critérios ou use Limpar.' : 'Nenhuma entrega registrada.' })));
     } else {
       loaded.forEach(delivery => {
         const contentHref = reminderContentHref({ id: delivery.reminder_id, content_url: delivery.content_url });
         const reminderLabel = delivery.reminder_title || delivery.reminder_id || 'Notificação removida';
         const recipient = [delivery.recipient_name, delivery.recipient_email].filter(Boolean).join(' · ')
           || delivery.user_uid || 'Usuário removido';
-        deliveriesBody.append(element('tr', {}, [
-          element('td', { text: formatCivilDate(delivery.scheduled_date) }),
-          element('td', { className: 'break-text' }, contentHref
-            ? element('a', { href: contentHref, text: reminderLabel })
-            : document.createTextNode(reminderLabel)),
-          element('td', { className: 'break-text', text: recipient }),
-          element('td', { text: delivery.channel || '—' }),
-          element('td', {}, element('span', { className: `badge ${delivery.status === 'sent' ? 'badge-green' : delivery.status === 'failed' ? 'badge-red' : 'badge-gray'}`, text: delivery.status || '—' })),
-          element('td', { className: 'break-text', text: delivery.reason || delivery.last_error || '—' }),
-          element('td', { text: String(delivery.attempt_count || 0) }),
-        ]));
+        const row = element('tr', { role: 'row' });
+        addCell(row, 'date', 'Data', formatCivilDate(delivery.scheduled_date));
+        addCell(row, 'notice', 'Notificação', contentHref
+          ? element('a', { href: contentHref, text: reminderLabel, on: { click: e => openTitle(e, delivery.reminder_id, contentHref) } }) : reminderLabel);
+        addCell(row, 'recipient', 'Destinatário', recipient);
+        addCell(row, 'channel', 'Canal', channelLabel(delivery.channel));
+        const deliveryStatus = { sent: 'Enviado', failed: 'Falhou', skipped: 'Ignorado', pending: 'Pendente', sending: 'Enviando' };
+        addCell(row, 'result', 'Resultado', deliveryStatus[delivery.status] || delivery.status || '—',
+          `badge ${delivery.status === 'sent' ? 'badge-green' : delivery.status === 'failed' ? 'badge-red' : 'badge-gray'}`);
+        addCell(row, 'reason', 'Motivo', delivery.reason || delivery.last_error || '—');
+        addCell(row, 'attempts', 'Tentativas', String(delivery.attempt_count || 0));
+        deliveriesBody.append(row);
       });
     }
     const pageCount = Math.max(1, Math.ceil(loadedTotal / DELIVERY_PAGE_SIZE));
@@ -386,7 +411,7 @@ async function loadCronHealth() {
       health.textContent = unhealthy
         ? (stale ? 'Cron atrasado' : 'Cron com falha')
         : deliveryFailed
-          ? `Cron ativo · ${timestamp} · ${cron.failed_count} falha(s) de entrega`
+          ? `Cron ativo · ${timestamp} · ${cron.failed_count} ${Number(cron.failed_count) === 1 ? 'falha' : 'falhas'} de entrega`
           : `Cron ativo · ${timestamp}`;
       health.className = `badge ${unhealthy ? 'badge-gray' : deliveryFailed ? 'badge-red' : 'badge-green'}`;
       health.title = cron.execution_error || cron.last_error
@@ -405,6 +430,8 @@ async function loadCronHealth() {
 }
 
 function newReminder() {
+  if (!canManage || pageScope.busy) return;
+  resetMonthlyError();
   editingId = null;
   form.reset();
   document.getElementById('r-target').value = 'all';
@@ -412,11 +439,13 @@ function newReminder() {
   syncTargetFields();
   document.getElementById('r-channel').value = 'email';
   document.getElementById('r-active').checked = true;
-  document.getElementById('modal-reminder-title').textContent = 'Nova notificação';
+  document.getElementById('modal-reminder-title').textContent = 'Criar notificação mensal';
   openDialog(modal, document.getElementById('r-title'));
 }
 
 function editReminder(reminder) {
+  if (!canManage || pageScope.busy) return;
+  resetMonthlyError();
   editingId = reminder.id;
   document.getElementById('modal-reminder-title').textContent = 'Editar notificação';
   document.getElementById('r-title').value = reminder.title || '';
@@ -447,23 +476,62 @@ function readTargetUsers() {
   return values;
 }
 
-async function deleteReminder(id) {
-  if (!confirm('Excluir esta notificação?')) return;
+async function changeRow(reminder, kind, button) {
+  if (!canManage || button.disabled || pageScope.busy) return;
+  const cancel = kind === 'cancel';
+  const question = cancel ? `Cancelar o envio de “${reminder.title}”? Ele deixará a fila.`
+    : `Excluir a notificação mensal “${reminder.title}”? Os próximos envios desse agendamento serão interrompidos.`;
+  if (!window.confirm(question)) return;
+  const id = reminder.id;
+  const index = reminders.findIndex(r => r.id === id);
+  button.disabled = true;
   try {
-    await fetchAPI(`/api/reminders/${encodeURIComponent(id)}`, { method: 'DELETE' });
-    showToast('Notificação excluída.');
-    await loadReminders(true);
+    await fetchAPI(`/api/reminders/${encodeURIComponent(id)}${cancel ? '/cancel' : ''}`, { method: cancel ? 'POST' : 'DELETE' });
+    if (!pageScope.active) return;
+    if (!cancel && reminderIdFromHash() === id) clearDetail();
+    showToast(cancel ? 'Envio cancelado.' : 'Notificação excluída.');
+    await loadReminders();
+    if (pageScope.active && cancel && reminderIdFromHash() === id) await loadReminderDetail();
+    else focusRow(cancel ? id : null, index);
   } catch (error) {
-    showToast(`Não foi possível excluir: ${error.message}`);
+    if (!pageScope.active) return;
+    showToast(`Não foi possível ${cancel ? 'cancelar o envio' : 'excluir'}: ${error.message}`);
+    if (cancel && error.status === 409) {
+      await loadReminders();
+      focusRow(id, index);
+    } else {
+      button.disabled = false;
+      button.focus();
+    }
   }
+}
+
+const monthlyError = document.getElementById('monthly-error');
+function resetMonthlyError() {
+  monthlyError.hidden = true;
+  monthlyError.textContent = '';
+  const uids = document.getElementById('r-uids');
+  uids.removeAttribute('aria-invalid');
+  uids.removeAttribute('aria-errormessage');
+}
+
+function monthlyFailure(message, field) {
+  monthlyError.hidden = false;
+  monthlyError.textContent = message;
+  if (field) {
+    field.setAttribute('aria-invalid', 'true');
+    field.setAttribute('aria-errormessage', 'monthly-error');
+  }
+  (field || monthlyError).focus();
 }
 
 form.addEventListener('submit', async event => {
   event.preventDefault();
-  if (pageScope.busy) return;
+  if (!canManage || pageScope.busy) return;
+  resetMonthlyError();
   if (!form.reportValidity()) return;
   let targetUsers;
-  try { targetUsers = readTargetUsers(); } catch (error) { showToast(error.message); return; }
+  try { targetUsers = readTargetUsers(); } catch (error) { monthlyFailure(error.message, document.getElementById('r-uids')); return; }
   const data = {
     title: document.getElementById('r-title').value.trim(),
     description: document.getElementById('r-desc').value.trim(),
@@ -479,18 +547,28 @@ form.addEventListener('submit', async event => {
     await fetchAPI(editingId ? `/api/reminders/${encodeURIComponent(editingId)}` : '/api/reminders', {
       method: editingId ? 'PUT' : 'POST', body: JSON.stringify(data),
     });
+    if (!pageScope.active) return;
+    const id = editingId;
     closeDialog(modal, true);
-    showToast(editingId ? 'Notificação atualizada.' : 'Notificação criada.');
-    await loadReminders(true);
+    showToast(id ? 'Notificação atualizada.' : 'Notificação criada.');
+    if (id && id === reminderIdFromHash() && !data.active) clearDetail();
+    await loadReminders(!id);
+    if (pageScope.active && id && id === reminderIdFromHash()) await loadReminderDetail();
+    else if (id) focusRow(id);
   } catch (error) {
-    showToast(`Não foi possível salvar: ${error.message}`);
+    if (pageScope.active) monthlyFailure(`Não foi possível salvar: ${error.message}`);
   } finally {
     save.disabled = false;
     save.textContent = 'Salvar';
   }
 });
 
-document.getElementById('btn-new-reminder').addEventListener('click', newReminder);
+if (canManage) document.getElementById('btn-new-reminder').addEventListener('click', newReminder);
+pageScope.listen(document.getElementById('detail-back'), 'click', () => {
+  const id = reminderIdFromHash();
+  clearDetail();
+  focusRow(id);
+});
 document.getElementById('modal-reminder-close').addEventListener('click', () => closeDialog(modal));
 document.getElementById('modal-reminder-cancel').addEventListener('click', () => closeDialog(modal));
 document.getElementById('r-target').addEventListener('change', syncTargetFields);
@@ -505,13 +583,28 @@ function setupOneTime() {
     previewUrl = null;
   };
   pageScope.cleanup(releasePreview);
-  fetchAPI('/api/reminders/once/status').then(status => {
-    if (pageScope.active && status?.enabled === true) {
-      presets = status.presets === true && !!node('model-group');
-      if (presets) node('model-group').hidden = false;
-      node('panel').hidden = false;
+  const checkStatus = async () => {
+    const retry = node('status-retry');
+    const restoring = !node('unavailable').hidden;
+    retry.disabled = true;
+    try {
+      const status = await fetchAPI('/api/reminders/once/status');
+      if (!pageScope.active) return;
+      node('unavailable').hidden = true;
+      if (status?.enabled === true) {
+        presets = status.presets === true && !!node('model-group');
+        if (presets) node('model-group').hidden = false;
+        node('panel').hidden = false;
+      }
+      if (restoring) (node('panel').hidden ? document.getElementById('btn-new-reminder') : node('panel').querySelector('summary')).focus();
+    } catch {
+      if (pageScope.active) node('unavailable').hidden = false;
+    } finally {
+      retry.disabled = false;
     }
-  }).catch(() => { /* Fail closed; the monthly form remains independent. */ });
+  };
+  pageScope.listen(node('status-retry'), 'click', checkStatus);
+  checkStatus();
   const selected = new Map();
   const defaults = {
     plain:['',''],

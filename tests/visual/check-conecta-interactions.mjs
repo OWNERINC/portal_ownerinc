@@ -42,10 +42,10 @@ try {
     assert.equal(await page.title(), 'Notificações — Conecta Ownerinc');
     assert.equal(await page.locator('h1').textContent(), 'Notificações');
     assert.equal(await page.locator('.sidebar-nav a[href="./reminders.html"]').getAttribute('title'), 'Notificações');
-    assert.equal(await page.locator('#btn-new-reminder').textContent(), 'Nova notificação');
+    assert.equal(await page.locator('#btn-new-reminder').textContent(), 'Criar notificação mensal');
     await page.locator('#btn-new-reminder').click();
     await page.locator('#modal-reminder').waitFor({ state: 'visible' });
-    assert.equal(await page.locator('#modal-reminder-title').textContent(), 'Nova notificação');
+    assert.equal(await page.locator('#modal-reminder-title').textContent(), 'Criar notificação mensal');
     await capture('reminder-dialog');
     await page.keyboard.press('Escape');
     assert.equal(await page.locator('#btn-new-reminder').evaluate(node => document.activeElement === node), true);
