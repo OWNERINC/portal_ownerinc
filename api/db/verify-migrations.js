@@ -41,6 +41,7 @@ const expectedVersions = [
   '041_pages_media',
   '042_pages_reference_fidelity',
   '043_knowledge_documents',
+  '044_one_time_notifications',
 ];
 
 const historicalVersions = Object.freeze([

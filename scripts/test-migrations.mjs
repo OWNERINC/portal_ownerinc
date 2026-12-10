@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { readFile } from 'node:fs/promises';
 import { testPagesAliasConcurrency } from './test-pages-alias-concurrency.mjs';
+import { testOnceConcurrency } from './test-once-concurrency.mjs';
 import {
   assertApprovedMigrationCluster, assertEmptyMigrationDatabase, requireDisposableMigrationEnvironment,
 } from './migration-test-guards.mjs';
@@ -61,6 +62,7 @@ const expectedVersions = [
   '041_pages_media',
   '042_pages_reference_fidelity',
   '043_knowledge_documents',
+  '044_one_time_notifications',
 ];
 
 const pool = new Pool({ connectionString: process.env.MIGRATION_DATABASE_URL });
@@ -126,6 +128,7 @@ try {
   // including on the second idempotent run.
   await verifyMigrations();
   await testPagesAliasConcurrency();
+  await testOnceConcurrency(pool);
   if (legacyCourseId) {
     const legacy = await client.query(`SELECT title, url, active, delivery_mode, audience, learning_group,
       icon_key, instructor_name, updated_at IS NOT NULL AS has_updated_at FROM academy WHERE id = $1`, [legacyCourseId]);

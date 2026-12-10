@@ -116,12 +116,24 @@ function renderTable() {
     if (reminder.description) content.append(element('p', { text: reminder.description }));
     if (content.childNodes.length) title.append(content);
     row.append(title);
-    addCell(row, `Dia ${reminder.trigger_day}`);
-    addCell(row, targetLabel(reminder.target_users));
+    addCell(row, reminder.scheduled_at ? `${formatTimestamp(reminder.scheduled_at)} (SP)` : `Dia ${reminder.trigger_day}`);
+    addCell(row, reminder.personal ? 'Para você' : targetLabel(reminder.target_users));
     addCell(row, reminder.channel || '—', 'badge badge-gray');
-    addCell(row, reminder.active ? 'Ativo' : 'Inativo', `badge ${reminder.active ? 'badge-green' : 'badge-gray'}`);
+    const state = { pending: 'Na fila', processing: 'Em processamento', completed: 'Processado', cancelled: 'Cancelado' };
+    addCell(row, state[reminder.once_state] || (reminder.active ? 'Ativo' : 'Inativo'), `badge ${reminder.active ? 'badge-green' : 'badge-gray'}`);
     const actions = element('td', { className: 'table-actions' });
-    if (canManage) actions.append(
+    if (canManage && reminder.once_state === 'pending') actions.append(element('button', {
+      type: 'button', className: 'btn btn-ghost btn-sm', text: 'Cancelar envio',
+      on: { click: async () => {
+        if (!window.confirm(`Cancelar o envio de “${reminder.title}”?`)) return;
+        try {
+          await fetchAPI(`/api/reminders/${encodeURIComponent(reminder.id)}/cancel`, { method: 'POST' });
+          showToast('Envio cancelado.');
+        } catch (e) { showToast(e.message); }
+        await loadReminders();
+      } },
+    }));
+    if (canManage && !reminder.scheduled_at) actions.append(
       element('button', { className: 'btn btn-ghost btn-sm', type: 'button', text: 'Editar', 'aria-label': `Editar notificação: ${reminder.title}`, on: { click: () => editReminder(reminder) } }),
       element('button', { className: 'btn btn-danger btn-sm', type: 'button', text: 'Excluir', 'aria-label': `Excluir notificação: ${reminder.title}`, on: { click: () => deleteReminder(reminder.id) } }),
     );
@@ -160,7 +172,9 @@ function renderReminderDetail(reminder) {
   if (!reminderDetail) return;
   reminderDetail.hidden = false;
   reminderDetailTitle.textContent = reminder.title || 'Notificação';
-  reminderDetailMeta.textContent = `Dia ${reminder.trigger_day || '—'} · ${targetLabel(reminder.target_users)}`;
+  reminderDetailMeta.textContent = reminder.scheduled_at
+    ? `Envio único · ${formatTimestamp(reminder.scheduled_at)} (São Paulo)`
+    : `Dia ${reminder.trigger_day || '-'} · ${targetLabel(reminder.target_users)}`;
   clear(reminderDetailContent);
   if (reminder.description) reminderDetailContent.append(element('p', { text: reminder.description }));
   if (!reminderDetailContent.childNodes.length) {
@@ -480,6 +494,99 @@ document.getElementById('btn-new-reminder').addEventListener('click', newReminde
 document.getElementById('modal-reminder-close').addEventListener('click', () => closeDialog(modal));
 document.getElementById('modal-reminder-cancel').addEventListener('click', () => closeDialog(modal));
 document.getElementById('r-target').addEventListener('change', syncTargetFields);
+if (canManage) setupOneTime();
+
+function setupOneTime() {
+  const node = key => document.getElementById(`once-${key}`);
+  if (!node('panel')) return;
+  fetchAPI('/api/reminders/once/status').then(status => {
+    if (pageScope.active && status?.enabled === true) node('panel').hidden = false;
+  }).catch(() => { /* Fail closed; the monthly form remains independent. */ });
+  const selected = new Map();
+  let review = null, seq = 0;
+  const notice = text => { if (pageScope.active) node('status').textContent = text; };
+  const label = obj => obj.uid ? `${obj.name || 'Sem nome'} · ${obj.email}` : `Cargo: ${obj.name}`;
+  const button = (text, click) => element('button', { type: 'button', className: 'btn btn-ghost btn-sm', text, on: { click } });
+  const renderSelection = () => {
+    const list = clear(node('selection'));
+    for (const [key,obj] of selected) list.append(button(`Remover ${label(obj)}`, () => {
+      selected.delete(key); renderSelection();
+    }));
+    if (!selected.size) list.textContent = 'Nenhuma pessoa ou cargo selecionado.';
+    node('preview').disabled = !selected.size;
+  };
+  const syncTime = () => {
+    const scheduled = node('when').value === 'scheduled';
+    node('time-group').hidden = !scheduled;
+    node('time').required = scheduled;
+    node('time').disabled = !scheduled;
+  };
+  const post = (path, body) => fetchAPI(`/api/reminders/once${path}`, { method: 'POST', body: JSON.stringify(body) });
+  const search = async () => {
+    const token = ++seq, q = node('query').value.trim();
+    clear(node('options'));
+    if (!q) return notice('Digite parte do nome ou do cargo.');
+    notice('Buscando…');
+    try {
+      const {users,jobs} = await fetchAPI(`/api/reminders/once/options?q=${encodeURIComponent(q)}`);
+      if (!pageScope.active || token !== seq) return;
+      for (const obj of [...users,...jobs]) node('options').append(button(`Adicionar ${label(obj)}`, () => {
+        selected.set(obj.uid ? `u:${obj.uid}` : `j:${obj.id}`, obj); renderSelection();
+      }));
+      notice(users.length || jobs.length ? 'Escolha os resultados desejados. Refine a busca se necessário.' : 'Nenhum resultado.');
+    } catch (e) { if (token === seq) notice(e.message); }
+  };
+  pageScope.listen(node('search'), 'click', search);
+  pageScope.listen(node('query'), 'input', () => { ++seq; clear(node('options')); });
+  pageScope.listen(node('query'), 'keydown', e => { if (e.key === 'Enter') { e.preventDefault(); search(); } });
+  pageScope.listen(node('when'), 'change', syncTime);
+  pageScope.listen(node('form'), 'submit', async e => {
+    e.preventDefault();
+    if (review || pageScope.busy || !selected.size || !node('form').reportValidity()) return;
+    const choices = [...selected.values()];
+    const body = { title: node('title').value.trim(), description: node('body').value.trim(),
+      when: node('when').value, ...(node('when').value === 'scheduled' ? { local_time: node('time').value } : {}),
+      user_uids: choices.filter(v => v.uid).map(v => v.uid), job_title_ids: choices.filter(v => !v.uid).map(v => v.id) };
+    node('fields').disabled = true; ++seq;
+    notice('Conferindo destinatários…');
+    try {
+      const data = await post('/preview', body);
+      if (!pageScope.active) return;
+      review = { ...body, confirmation: data.confirmation, request_key: crypto.randomUUID() };
+      const count = data.recipients.length;
+      node('schedule').textContent = `${body.title} · ${data.scheduled_at ? formatTimestamp(data.scheduled_at) + ' (São Paulo)' : 'Agora, no próximo ciclo'} · ${count} ${count === 1 ? 'destinatário' : 'destinatários'}`;
+      clear(node('recipients')).append(...data.recipients.map(v => element('li', { text: label(v) })));
+      node('review').hidden = false; node('summary').focus();
+      notice('Confira a lista antes de confirmar. Nenhum e-mail foi enfileirado.');
+    } catch (e) { if (pageScope.active) node('fields').disabled = false; notice(e.message); }
+  });
+  const edit = () => {
+    review = null; node('review').hidden = true; node('fields').disabled = false;
+    node('back').disabled = false; node('confirm').disabled = false;
+    clear(node('recipients')); notice(''); node('title').focus();
+  };
+  pageScope.listen(node('back'), 'click', edit);
+  pageScope.listen(node('confirm'), 'click', async () => {
+    if (!review || pageScope.busy) return;
+    node('confirm').disabled = true; node('back').disabled = true; notice('Enfileirando…');
+    try {
+      await post('', review);
+    } catch (e) {
+      if (!pageScope.active) return;
+      if ([400,409].includes(e.status)) { edit(); notice(e.message); }
+      else {
+        node('confirm').disabled = false;
+        notice('Confirmação não verificada. Tente confirmar novamente com o mesmo pedido, sem criar outro.');
+      }
+      return;
+    }
+    if (!pageScope.active) return;
+    edit(); selected.clear(); renderSelection(); node('form').reset(); syncTime(); clear(node('options'));
+    notice('Envio enfileirado. Consulte o status na lista abaixo.');
+    await loadReminders(true);
+  });
+  renderSelection(); syncTime();
+}
 pageScope.listen(document.getElementById('delivery-filters'), 'submit', event => {
   event.preventDefault();
   loadDeliveryManager();

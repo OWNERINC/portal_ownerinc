@@ -38,7 +38,7 @@ disponível como rota futura, fora da navegação inicial.
   módulo de páginas não reativa esses contratos. Seu piloto sintético é apenas
   uma receita dos mesmos blocos genéricos, sem importar edições históricas.
 - `api/`: API Express, autorização e persistência PostgreSQL.
-- `cron/`: processamento diário de lembretes e notificações.
+- `cron/`: processamento diário de notificações mensais e, quando habilitado, fila de envios únicos a cada minuto.
 - `firebase-emulator/`: imagem do Auth Emulator usada apenas no perfil local.
 - `nginx/`: publicação do frontend e proxy de `/api` e `/uploads`.
 - `docs/`: decisões de produto, arquitetura e operação.

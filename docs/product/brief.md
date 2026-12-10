@@ -40,7 +40,7 @@ serviços usados pelos colaboradores. Ele não faz parte do Ownerinc Brain e nã
   estão no [manual de operadores](../operations/manual-operadores.md). O catálogo
   de benefícios permanece preservado para uma etapa futura e fora da experiência
   inicial.
-- Notificações mensais enviadas por email (rotas e contratos técnicos reminders).
+- Notificações mensais por e-mail e modo opcional de envio único, agora ou agendado em São Paulo, para pessoas e cargos confirmados (rotas técnicas `reminders`).
 - Upload de foto de perfil.
 - Páginas internas do Conecta por modelos/blocos: comunicado, composição em uma ou
   duas colunas, texto rico, presets e mídia privada; rascunho e publicação por cargo

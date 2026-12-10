@@ -68,6 +68,50 @@ Evidências e limites da validação local: [cadastro com senha e aprovação](.
 
 ## Lembretes
 
+### Modo de envio único (OWN-249)
+
+Requer a migration `044_one_time_notifications`. A flag
+`ONE_TIME_NOTIFICATIONS_ENABLED=true` em **API e cron** habilita criação e consumo.
+O padrão é desligado; não alterar produção para validar. Para pausar, aplicar
+`false` nos dois processos e aguardar o encerramento das tentativas em curso.
+O cancelamento de um pedido ainda pendente continua disponível; manter o histórico
+e reconciliar pedidos vencidos antes de reativar, pois serão processados.
+Não reverter o schema nem interromper o mensal, os convites ou a recuperação de senha.
+
+O gestor busca pessoas/cargos em `GET /api/reminders/once/options?q=...`.
+`POST /api/reminders/once/preview` resolve a união de UIDs e cargos ativos de
+`users.job_title_id`. A confirmação vincula gestor, conteúdo, horário e audiência.
+`POST /api/reminders/once` repete a resolução e grava, com auditoria, a lista
+confirmada, a referência de cargo quando necessária e o hash do endereço.
+A mesma chave UUID por gestor identifica o mesmo pedido, inclusive após timeout;
+usar a mesma chave para outro conteúdo falha. O colaborador não recebe o mapa
+de destinatários ou a chave do pedido nas respostas de leitura. Lista, detalhe e
+Dashboard também conferem o endereço e, para seleção só por cargo, o cargo atual.
+
+A linha `reminders` é a fila durável: de `pending` passa a `cancelled` ou
+`processing`, sob lock da mesma linha. Na segunda transição, o worker insere
+o ledger individual em `notifications_log` uma única vez. O lock consultivo de
+sessão separa este consumo do mensal. Após revalidar a conta, endereço e cargo,
+o claim `sending` é confirmado no banco **antes** do SMTP. Sem confirmação do SMTP
+ou do banco, a recuperação não envia de novo: registra a incerteza. O fechamento
+`completed` não implica leitura nem sucesso de cada destinatário. Expirar o
+histórico individual não recria a fila.
+
+**Verificação local:** `node --test tests/unit/one-time-reminders.test.mjs`.
+Com `PGLITE_MODULE_PATH` apontando para `@electric-sql/pglite/dist/index.js`
+local, o teste executa também a migration, API e worker em banco em memória;
+sem esse motor o cenário SQL é marcado como omitido. Usar somente fixtures,
+sem credenciais externas.
+
+Com `ONCE_BROWSER_CHECK=true` e `PLAYWRIGHT_MODULE_PATH` local, o mesmo ensaio
+monta a página real em Chromium, confirma na interface e confere o envelope em
+SMTP loopback. `CHROME_PATH` pode indicar um executável já instalado.
+O gate `npm run test:migrations` também verifica repetição concorrente em
+sessões PostgreSQL 16 independentes, com os papéis de API/cron e captura
+em memória; executá-lo exclusivamente no cluster descartável autorizado.
+
+### Fluxo mensal (preservado)
+
 1. O cron executa diariamente às 08:00 no fuso de São Paulo e usa chaves de
    data civil, sem depender do fuso do processo ou do navegador.
 2. O serviço seleciona lembretes ativos para a data corrente e não faz

@@ -14,6 +14,7 @@ validateEnvironment();
 const cron = require('node-cron');
 const pool = require('./db');
 const { checkReminders } = require('./checkReminders');
+const { runOneTime } = require('./one-time-reminders');
 const { enforceRetention, retentionDays } = require('./retention');
 const { autocardMediaRetentionDays, enforceAutocardMediaRetention } = require('./autocard-media-retention');
 const { TIME_ZONE } = require('./scheduling');
@@ -55,6 +56,9 @@ async function run() {
 }
 
 const task = cron.schedule('0 8 * * *', run, { timezone: TIME_ZONE, noOverlap: true });
+const onceTask = cron.schedule('* * * * *', () => runOneTime().catch(() => {
+  console.error(JSON.stringify({ service: 'cron', event: 'one_time_worker_failed' }));
+}), { timezone: TIME_ZONE, noOverlap: true });
 async function runUserImports() {
   let lastError = null;
   await updateWorkerStatus('user-imports', 'start').catch((error) => { lastError = error; });
@@ -100,6 +104,7 @@ console.log(JSON.stringify({ service: 'cron', event: 'started', schedule: '0 8 *
 async function shutdown(signal) {
   console.log(JSON.stringify({ service: 'cron', event: 'stopping', signal }));
   task.stop();
+  onceTask.stop();
   userImportsTask.stop();
   retentionTask.stop();
   await pool.end();
