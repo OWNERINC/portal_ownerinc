@@ -270,11 +270,36 @@ A capa de destaque identifica o material; não representa uma nova versão ou ap
 
 Use **Tentar novamente** junto à página ou à mensagem de falha. **Ampliar** fica disponível depois que a imagem carrega. O texto extraído é apoio à leitura; confira a imagem ou o original para detalhes de composição.
 
-## Notificações e lembretes mensais
+## Notificações mensais e de envio único
 
 **Caminho:** Notificações.
 
 **Quem opera:** Gerenciar Notificações.
+
+### Enviar uma única vez
+
+Abra **Enviar e-mail uma única vez**, informe assunto e mensagem, e escolha **Agora**
+ou **Agendar**. A data e a hora são sempre de São Paulo, mesmo em outro fuso. “Agora”
+coloca o pedido na fila: a API não dispara o e-mail ao confirmar.
+
+1. Busque pelo **nome da pessoa** ou **nome do cargo** e adicione os resultados.
+   Refine o termo se necessário. Não há opção automática “Todos”.
+2. Clique em **Revisar envio**. Confira assunto, horário e lista nominal. A mesma
+   pessoa selecionada diretamente e por cargo aparece uma vez. Lista vazia ou
+   superior a 500 exige corrigir a seleção. Para mudar algo, volte à edição.
+3. Clique em **Confirmar e enfileirar**. Se a prévia mudar, revise novamente.
+   Se houver dúvida sobre a resposta, use a mesma confirmação na tela; não abra
+   outro envio. Após fechar a página, confira a lista antes de recriar o pedido.
+4. Enquanto estiver **Na fila**, use **Cancelar envio**. Depois de iniciado,
+   não é possível editar ou cancelar. **Processado** indica fim do processamento,
+   não sucesso de todos: consulte os resultados individuais em **Entregas recentes**.
+   Uma troca de endereço, desativação ou perda do cargo confirmado pode impedir a
+   entrega; pessoas que entrarem no cargo depois não são acrescentadas.
+
+O worker verifica a fila a cada minuto enquanto habilitado; atraso, pausa ou fila
+acumulada podem adiar a tentativa. `delivery_unknown_not_retried` significa que não
+há confirmação do resultado. Reconcilie o histórico com o responsável pelo
+transporte antes de considerar um novo pedido; não existe reenvio automático.
 
 ### Criar um lembrete
 

@@ -7,6 +7,24 @@ const {
 } = require('../route-utils');
 
 const router = express.Router();
+require('../one-time-reminders').registerOneTimeRoutes(router, { pool, authMiddleware, can, forbidden });
+function publicReminder(row, manager = false) {
+  const { once_snapshot, request_key, request_hash, ...result } = row;
+  if (row.scheduled_at && !manager) {
+    delete result.target_users;
+    result.personal = true;
+  }
+  return result;
+}
+// Interpolated only with fixed positional placeholders. Frozen recipients are
+// an upper bound: a changed mailbox or departed role cannot read the content.
+const currentOnceAudience = uid => `AND (scheduled_at IS NULL OR EXISTS (
+  SELECT 1 FROM users u LEFT JOIN job_titles j ON j.id=u.job_title_id AND j.active
+  WHERE u.uid=${uid} AND NOT u.firebase_enable_pending
+    AND COALESCE(u.permissions->>'accountDisabled','') <> 'true'
+    AND (once_snapshot->u.uid->>'mailbox') = encode(sha256(convert_to(lower(u.email),'UTF8')),'hex')
+    AND ((once_snapshot->u.uid->>'job') IS NULL OR once_snapshot->u.uid->>'job' = j.id::text)
+))`;
 const schema = {
   title: text(200, true), description: text(5000), trigger_day: integer(1, 31),
   target_users: targetUsers, channel: oneOf('email'), active: boolean,
@@ -20,10 +38,10 @@ const date = (value) => {
   return /^\d{4}-\d{2}-\d{2}$/.test(value)
     && !Number.isNaN(parsed.valueOf()) && parsed.toISOString().slice(0, 10) === value;
 };
-const brasiliaDate = () => {
+const brasiliaDate = (instant = new Date()) => {
   const parts = new Intl.DateTimeFormat('en', {
     timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit',
-  }).formatToParts(new Date());
+  }).formatToParts(instant);
   return new Date(Date.UTC(
     Number(parts.find(part => part.type === 'year').value),
     Number(parts.find(part => part.type === 'month').value) - 1,
@@ -133,13 +151,17 @@ router.get('/upcoming', authMiddleware, async (req, res, next) => {
     target_users = '"all"'::jsonb
     OR target_users = to_jsonb($1::text)
     OR target_users ? $2
-  )`;
+  ) ${currentOnceAudience('$2')}`;
   try {
-    const { rows } = await pool.query(`SELECT * FROM reminders ${where} ORDER BY trigger_day, id`, [audience, req.user.uid]);
+    const { rows } = await pool.query(`SELECT * FROM reminders ${where}
+      AND (scheduled_at IS NULL OR (once_state='pending' AND scheduled_at BETWEEN now() AND now()+INTERVAL '8 days'))
+      ORDER BY trigger_day, id`, [audience, req.user.uid]);
     const start = brasiliaDate();
     const end = new Date(start.getTime() + 7 * 86400000);
     const upcoming = rows
-      .map(reminder => ({ ...reminder, next_occurrence: nextOccurrence(reminder.trigger_day, start) }))
+      .filter(reminder => !reminder.scheduled_at || (reminder.once_state === 'pending' && +new Date(reminder.scheduled_at) >= Date.now()))
+      .map(reminder => ({ ...publicReminder(reminder), next_occurrence: reminder.scheduled_at
+        ? brasiliaDate(new Date(reminder.scheduled_at)) : nextOccurrence(reminder.trigger_day, start) }))
       .filter(reminder => reminder.next_occurrence && reminder.next_occurrence <= end)
       .sort((left, right) => left.next_occurrence - right.next_occurrence || String(left.id).localeCompare(String(right.id)))
       .map(reminder => ({ ...reminder,
@@ -161,28 +183,28 @@ router.get('/', authMiddleware, async (req, res, next) => {
     target_users = '"all"'::jsonb
     OR target_users = to_jsonb($1::text)
     OR target_users ? $2
-  )`;
+  ) ${currentOnceAudience('$2')}`;
   const audience = req.user.contract_type === 'pj' || req.user.is_pj ? 'pj' : 'clt';
   const params = viewAll ? [] : [audience, req.user.uid];
   try {
     if (!viewAll) {
       const { rows } = await pool.query(
-        `SELECT * FROM reminders ${where} ORDER BY trigger_day, id`,
+        `SELECT * FROM reminders ${where} ORDER BY scheduled_at DESC NULLS LAST, trigger_day, id`,
         params,
       );
       return res.set('X-Total-Count', String(rows.length))
         .json(rows.slice(page.offset, page.offset + page.limit)
-          .map(row => ({ ...row, content_url: reminderContentUrl(row.id) })));
+          .map(row => ({ ...publicReminder(row), content_url: reminderContentUrl(row.id) })));
     }
     const countResult = await pool.query(`SELECT COUNT(*)::integer AS count FROM reminders ${where}`, params);
     const listParams = [...params, page.limit, page.offset];
     const { rows } = await pool.query(
-      `SELECT * FROM reminders ${where} ORDER BY trigger_day, id
+      `SELECT * FROM reminders ${where} ORDER BY scheduled_at DESC NULLS LAST, trigger_day, id
        LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
       listParams
     );
     res.set('X-Total-Count', String(countResult.rows[0].count))
-      .json(rows.map(row => ({ ...row, content_url: reminderContentUrl(row.id) })));
+      .json(rows.map(row => ({ ...publicReminder(row, true), content_url: reminderContentUrl(row.id) })));
   } catch (error) {
     next(error);
   }
@@ -198,11 +220,12 @@ router.get('/:id', authMiddleware, async (req, res, next) => {
     target_users = '"all"'::jsonb
     OR target_users = to_jsonb($2::text)
     OR target_users ? $3
-  )`;
+  ) ${currentOnceAudience('$3')}`;
   const params = manager ? [req.params.id] : [req.params.id, audience, req.user.uid];
+  const visible = manager ? "(active = TRUE OR once_state = 'cancelled')" : 'active = TRUE';
   try {
     const { rows: [accessible] } = await pool.query(
-      `SELECT id FROM reminders WHERE id = $1 AND active = TRUE ${scope}`,
+      `SELECT id FROM reminders WHERE id = $1 AND ${visible} ${scope}`,
       params,
     );
     if (!accessible) {
@@ -210,14 +233,14 @@ router.get('/:id', authMiddleware, async (req, res, next) => {
     }
     const { rows } = await pool.query(
       `SELECT * FROM reminders
-        WHERE id = $1 AND active = TRUE ${scope}`,
+        WHERE id = $1 AND ${visible} ${scope}`,
       params,
     );
     const [reminder] = rows;
     if (!reminder) {
       return res.status(404).json({ error: 'Reminder not found.', requestId: req.id });
     }
-    res.json({ ...reminder, content_url: reminderContentUrl(reminder.id) });
+    res.json({ ...publicReminder(reminder, manager), content_url: reminderContentUrl(reminder.id) });
   } catch (error) {
     next(error);
   }
@@ -252,7 +275,7 @@ router.put('/:id', authMiddleware, async (req, res, next) => {
       const { title, description, trigger_day, target_users, channel, active } = req.body;
       const { rows } = await db.query(
         `UPDATE reminders SET title=$2, description=$3, trigger_day=$4, target_users=$5::jsonb,
-           channel=$6, active=$7, updated_at=NOW() WHERE id=$1 RETURNING *`,
+           channel=$6, active=$7, updated_at=NOW() WHERE id=$1 AND scheduled_at IS NULL RETURNING *`,
         [req.params.id, title.trim(), description, trigger_day, JSON.stringify(target_users), channel, active]
       );
       return rows[0];
@@ -269,7 +292,7 @@ router.delete('/:id', authMiddleware, async (req, res, next) => {
   if (!uuid(req.params.id)) return invalid(req, res);
   try {
     const row = await withAudit(pool, req, 'reminder.delete', 'reminder',
-      async db => (await db.query('DELETE FROM reminders WHERE id=$1 RETURNING id', [req.params.id])).rows[0], { targetId: req.params.id });
+      async db => (await db.query('DELETE FROM reminders WHERE id=$1 AND scheduled_at IS NULL RETURNING id', [req.params.id])).rows[0], { targetId: req.params.id });
     if (!row) return res.status(404).json({ error: 'Reminder not found.', requestId: req.id });
     res.json({ success: true });
   } catch (error) {

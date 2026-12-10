@@ -56,13 +56,40 @@
         <h1>Notificações</h1>
         <p>Datas importantes e avisos para o seu dia.</p>
       </div>
+      <details id="once-panel" class="once-panel" hidden>
+        <summary>Enviar e-mail uma única vez</summary>
+        <form id="once-form" autocomplete="off">
+          <fieldset id="once-fields">
+            <legend>Conteúdo e destinatários</legend>
+            <label for="once-title">Assunto</label><input id="once-title" class="form-input" maxlength="200" required>
+            <label for="once-body">Mensagem</label><textarea id="once-body" class="form-textarea" maxlength="5000" rows="3"></textarea>
+            <label for="once-when">Quando enviar</label>
+            <select id="once-when" class="form-select"><option value="now">Agora (próximo ciclo de envio)</option><option value="scheduled">Agendar para uma data e hora</option></select>
+            <div id="once-time-group" hidden><label for="once-time">Data e hora em São Paulo</label><input id="once-time" type="datetime-local" class="form-input"></div>
+            <label for="once-query">Buscar pessoa ou cargo</label>
+            <div class="once-search"><input id="once-query" class="form-input" type="search" maxlength="120"><button id="once-search" type="button" class="btn btn-ghost">Buscar</button></div>
+            <div id="once-options" class="once-items" aria-label="Resultados da busca"></div>
+            <strong>Seleção</strong><div id="once-selection" class="once-items">Nenhuma pessoa ou cargo selecionado.</div>
+            <button id="once-preview" type="submit" class="btn btn-primary">Revisar envio</button>
+          </fieldset>
+          <section id="once-review" hidden aria-labelledby="once-summary">
+            <h2 id="once-summary" tabindex="-1">Confirmar envio</h2>
+            <p id="once-schedule"></p><ul id="once-recipients"></ul>
+            <div class="once-actions">
+              <button id="once-back" class="btn btn-ghost" type="button">Alterar seleção ou conteúdo</button>
+              <button id="once-confirm" class="btn btn-primary" type="button">Confirmar e enfileirar</button>
+            </div>
+          </section>
+          <p id="once-status" role="status" aria-live="polite"></p>
+        </form>
+      </details>
       <div id="reminders-table-state" class="empty-state reminders-table-state" role="status" hidden></div>
       <div id="reminders-table-wrapper" class="table-wrapper reminders-table-wrapper" role="region" aria-label="Notificações e seus destinatários" tabindex="0">
         <table>
           <caption>Notificações e seus destinatários</caption>
           <thead>
             <tr>
-              <th scope="col">Título</th><th scope="col">Dia do mês</th><th scope="col">Destinatários</th>
+              <th scope="col">Título</th><th scope="col">Agendamento</th><th scope="col">Destinatários</th>
               <th scope="col">Canal</th><th scope="col">Status</th><th scope="col" id="th-actions"></th>
             </tr>
           </thead>

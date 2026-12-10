@@ -513,7 +513,7 @@ router.delete('/:uid/personal-data', authMiddleware, async (req, res, next) => {
          SELECT COALESCE(jsonb_agg(uid), '[]'::jsonb)
          FROM jsonb_array_elements_text(reminders.target_users) AS targets(uid)
          WHERE uid <> $1
-       ), updated_at = NOW()
+       ), once_snapshot = once_snapshot - $1::text, updated_at = NOW()
        WHERE jsonb_typeof(target_users) = 'array' AND target_users ? $1`,
       [req.params.uid]
     );

@@ -1,4 +1,16 @@
 .reminders-page { color: var(--text); }
+.once-panel { margin-bottom: 24px; padding: 16px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+.once-panel summary { cursor: pointer; font-weight: 700; padding: 8px 0; }
+.once-panel form { max-width: 68ch; }
+.once-panel fieldset { display: grid; gap: 8px; min-width: 0; border: 0; padding: 0; margin: 12px 0; }
+.once-panel legend, .once-panel h2 { font-weight: 700; font-size: 1.125rem; margin: 12px 0; }
+.once-panel label, .once-panel strong { margin-top: 8px; }
+.once-search, .once-items, .once-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.once-actions { margin-top: 16px; }
+.once-search input { flex: 1 1 12rem; min-width: 0; }
+.once-panel button { min-height: 44px; white-space: normal; overflow-wrap: anywhere; }
+.once-panel fieldset > button { justify-self: start; margin-top: 12px; }
+#once-recipients { max-height: 18rem; overflow: auto; overflow-wrap: anywhere; padding-inline-start: 1.5rem; }
 .reminders-page [hidden] { display: none !important; }
 .reminders-header { display: block; margin-bottom: 28px; }
 .reminders-header h1 { margin: 0; font: 800 clamp(28px, 2.5vw, 38px)/1.2 var(--font-display); letter-spacing: -.035em; }

@@ -257,7 +257,7 @@ async function processDate(db, scheduledDate) {
     db.query(`SELECT reminder.id, reminder.title, reminder.description, reminder.trigger_day,
                      reminder.target_users, reminder.channel, reminder.created_at
                 FROM reminders reminder
-               WHERE reminder.active = true`),
+               WHERE reminder.active = true AND reminder.scheduled_at IS NULL`),
     db.query(`SELECT uid, email, name, contract_type, is_pj, phone, permissions, firebase_enable_pending
       FROM users
       WHERE COALESCE(permissions->>'accountDisabled', '') <> 'true'
@@ -291,6 +291,7 @@ async function recoverInterruptedDeliveries(db) {
                               ELSE 'recipient_removed' END
       WHERE status IN ('sending', 'pending')
         AND (reminder_id IS NULL OR user_uid IS NULL)
+        AND NOT EXISTS (SELECT 1 FROM reminders r WHERE r.id=reminder_id AND r.scheduled_at IS NOT NULL)
       RETURNING id`,
   );
   recovered.attempted += orphaned.rows.length;
@@ -301,6 +302,7 @@ async function recoverInterruptedDeliveries(db) {
             last_error = 'Delivery outcome unknown after worker interruption; not retried'
       WHERE status = 'sending' AND claimed_at < ${INTERRUPTED_SENDING_AFTER}
         AND reminder_id IS NOT NULL AND user_uid IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM reminders r WHERE r.id=reminder_id AND r.scheduled_at IS NOT NULL)
       RETURNING id`,
   );
   recovered.attempted += interrupted.rows.length;

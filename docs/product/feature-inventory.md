@@ -147,6 +147,11 @@ o mesmo arquivo; PNG, JPEG e WebP devem ter ao menos 500 × 500 px e até 3 MB.
 
 ## Lembretes e Notificações
 
+Envio único por e-mail (candidato local, desligado por padrão): confirmação de
+nomes e/ou cargos, agora ou data/hora de São Paulo, fila e cancelamento antes do
+início. Não altera o agendamento mensal abaixo. Contrato, pausa e recuperação em
+[Fluxo de dados](../architecture/data-flow.md#modo-de-envio-único-own-249).
+
 | Funcionalidade | Estado | Implementação e evidência |
 | --- | --- | --- |
 | Listagem segmentada | Operacional | Filtra ativos e audiência `all`, `pj`, `clt` ou UID no servidor; a página usa descrição e instruções próprias, sem leitura editorial. `api/routes/reminders.js`, `public/js/reminders.js` |

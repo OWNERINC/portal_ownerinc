@@ -202,7 +202,12 @@ CREATE TABLE IF NOT EXISTS reminders (
   id            UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
   title         TEXT        NOT NULL,
   description   TEXT        NOT NULL DEFAULT '',
-  trigger_day   INTEGER     NOT NULL CHECK (trigger_day BETWEEN 1 AND 31),
+  trigger_day   INTEGER     CHECK (trigger_day BETWEEN 1 AND 31),
+  scheduled_at  TIMESTAMPTZ,
+  once_state    TEXT,
+  once_snapshot JSONB,
+  request_key   UUID,
+  request_hash  TEXT,
   target_users  JSONB       NOT NULL DEFAULT '"all"' CHECK (
     target_users IN ('"all"'::jsonb, '"pj"'::jsonb, '"clt"'::jsonb)
     OR (jsonb_typeof(target_users) = 'array' AND NOT jsonb_path_exists(target_users, '$[*] ? (@.type() != "string")'))
@@ -214,8 +219,22 @@ CREATE TABLE IF NOT EXISTS reminders (
   created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   CONSTRAINT reminders_content_lengths CHECK (
     char_length(title) <= 200 AND char_length(description) <= 5000
+  ),
+  CONSTRAINT reminders_schedule_check CHECK (
+    (scheduled_at IS NULL AND trigger_day IS NOT NULL AND once_state IS NULL
+      AND once_snapshot IS NULL AND request_key IS NULL AND request_hash IS NULL)
+    OR (scheduled_at IS NOT NULL AND trigger_day IS NULL AND channel = 'email'
+      AND once_state IS NOT NULL AND once_state IN ('pending','processing','completed','cancelled')
+      AND active = (once_state <> 'cancelled')
+      AND request_key IS NOT NULL AND request_hash IS NOT NULL
+      AND jsonb_typeof(target_users) = 'array'
+      AND once_snapshot IS NOT NULL AND jsonb_typeof(once_snapshot) = 'object')
   )
 );
+CREATE UNIQUE INDEX IF NOT EXISTS reminders_once_request ON reminders(created_by,request_key)
+  WHERE request_key IS NOT NULL;
+CREATE INDEX IF NOT EXISTS reminders_once_due ON reminders(scheduled_at,id)
+  WHERE once_state IN ('pending','processing');
 
 CREATE TABLE IF NOT EXISTS academy (
   id           UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -323,7 +342,9 @@ CREATE TABLE IF NOT EXISTS notifications_log (
   scheduled_date  DATE        NOT NULL,
   channel         TEXT        NOT NULL CHECK (channel IN ('email', 'whatsapp')),
   status          TEXT        NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'sending', 'sent', 'failed', 'skipped')),
-  attempt_count   INTEGER     NOT NULL DEFAULT 1 CHECK (attempt_count BETWEEN 1 AND 3),
+  attempt_count   INTEGER     NOT NULL DEFAULT 1 CONSTRAINT notifications_log_attempt_count_check CHECK (
+    attempt_count BETWEEN 1 AND 3 OR (attempt_count = 0 AND status IN ('pending','skipped'))
+  ),
   claimed_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   sent_at         TIMESTAMPTZ,
   finished_at     TIMESTAMPTZ,
