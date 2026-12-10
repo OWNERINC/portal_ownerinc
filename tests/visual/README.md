@@ -684,3 +684,14 @@ MP4/YouTube, invalid URL, file-picker cancellation, replacement cancellation,
 no iframe/thumbnail and no autosave. The existing media suite additionally tests
 real local MP4 bytes/upload/replacement/private reader guards. Its evidence variable
 is `MEDIA_VISUAL_OUTPUT`; history uses `HISTORY_VISUAL_OUTPUT`.
+
+### AutoCard: exportações reais com fixtures
+
+`node tests/visual/check-autocard-exports.mjs` inicia a prévia descartável em
+loopback, usa Chrome e abre um comunicado novo e outro histórico sem formato.
+Preencha `PLAYWRIGHT_MODULE_PATH` com o caminho absoluto do módulo Playwright
+(ou playwright-core) e opcionalmente `VISUAL_OUTPUT` com a pasta das evidências.
+O teste usa as bibliotecas CDN com a integridade declarada no HTML, confere
+dimensões do PNG, página e imagem do PDF e o bloqueio de elemento gráfico fora
+do quadro. Confere também os controles de fonte dos quatro modelos a 390 px.
+Não usa contas, banco nem ambiente de produção.

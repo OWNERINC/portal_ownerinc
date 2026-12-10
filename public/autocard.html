@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="./css/components.css">
   <script defer src="https://unpkg.com/lucide@0.441.0/dist/umd/lucide.min.js" integrity="sha384-+BmuXGyhRt0m3keXGimGlGjRHSt5U+wqLV71/sdbtxPN7ep6z3rHVT6Wp7q3K240" crossorigin="anonymous"></script>
   <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" integrity="sha512-BNaRQnYJYiPSqHHDb58B0yaPfCu+Wgds8Gp/gU33kqBtgNS4tSPHuGibyoeqMV/TJlSKda6FXzoEyYGjTe+vXA==" crossorigin="anonymous"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" integrity="sha512-qZvrmS2ekKPF2mSznTQsxqPgnpkI4DNTlrdUmTzrDgektczlKNRRhy5X5AAOnx5S09ydFYWWNSfcEqDTTHgtNA==" crossorigin="anonymous"></script>
 </head>
 <body class="autocard-page">
 <script src="./js/sidebar-state.js"></script>
@@ -84,10 +85,10 @@
               <p id="mediaStatus" class="media-status" role="status" aria-live="polite" data-state="idle">Nenhuma imagem selecionada.</p>
               <div id="mediaSizeControl" class="control hidden"><span>Tamanho da mídia</span><div class="segmented"><button data-size="small" type="button" aria-pressed="false">Pequena</button><button data-size="medium" class="active" type="button" aria-pressed="true">Média</button><button data-size="large" type="button" aria-pressed="false">Grande</button></div></div>
               <div class="control"><span>Variação visual</span><div class="segmented variant-segmented"><button data-mode="light" type="button" aria-pressed="true">Editorial claro</button><button data-mode="dark" type="button" aria-pressed="false">Noir</button><button data-mode="beige" type="button" aria-pressed="false">Paper beige</button></div></div>
-              <div class="editor-actions bottom"><button id="saveButton" class="secondary-button" type="button">Salvar</button><button id="exportButton" class="primary-button" type="button">Exportar PNG</button></div>
+              <div class="editor-actions bottom"><button id="saveButton" class="secondary-button" type="button">Salvar</button><button id="exportButton" class="primary-button" type="button">Exportar PNG</button><button id="exportPdfButton" class="secondary-button" type="button">Exportar PDF</button></div>
               <p id="contentOverflow" class="content-overflow" role="status" aria-live="polite" data-overflow="false"></p>
             </section>
-             <section class="preview-area" aria-labelledby="autocardPreviewTitle"><div class="autocard-preview-heading"><h2 id="autocardPreviewTitle">Prévia do card</h2><span>PNG · 1080 px</span></div><div class="canvas-frame"><div id="cardCanvas"></div></div><p>Exportação PNG: largura de 1080 px, proporção do card preservada.</p></section>
+             <section class="preview-area" aria-labelledby="autocardPreviewTitle"><div class="autocard-preview-heading"><h2 id="autocardPreviewTitle">Prévia do card</h2><span id="cardDimensions"></span></div><div class="canvas-frame"><div id="cardCanvas"></div></div><p>PNG e PDF usam o formato desta prévia.</p></section>
           </div>
         </section>
 

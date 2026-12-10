@@ -202,6 +202,10 @@ body.autocard-page{background:var(--bg);color:var(--text);font-family:var(--font
 .autocard-page .field :is(input, textarea):focus, .autocard-page #savedSearch:focus,
 .autocard-page #assetSearch:focus { border-color: var(--focus); box-shadow: none; }
 .autocard-page .editor-actions { gap: 8px; }
+.autocard-page .font-control { display: grid; grid-template-columns: auto minmax(64px, 1fr) 4ch; align-items: center; gap: 10px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.autocard-page .font-control label, .autocard-page .font-control output { margin: 0; font-size: 12px; }
+.autocard-page .font-control input[type="range"] { padding: 0; border: 0; min-height: 32px; accent-color: var(--primary); }
+.autocard-page .editor-actions.bottom { flex-wrap: wrap; }
 .autocard-page :is(.secondary-button, .primary-button) { min-height: 48px; border: 1px solid var(--border); border-radius: 6px; color: var(--text); background: var(--surface); font-size: 14px; line-height: 1.4; }
 .autocard-page .primary-button { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
 .autocard-page :is(.secondary-button, .primary-button):active { transform: none; }
