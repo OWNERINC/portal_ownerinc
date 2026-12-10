@@ -25,14 +25,18 @@ for (const template of ['comunicado', 'vaga', 'aniversariante', 'novo_funcionari
     const api = await createAutoCardContractHarness(t), h = await mounted(t);
     assert.deepEqual(plain(h.context.cardProbe.activeTemplateKeys), ['comunicado', 'vaga', 'aniversariante', 'novo_funcionario']);
     h.context.cardProbe.selectTemplate(template);
+    h.context.getComputedStyle = () => ({ fontSize: '20px' });
     const defaultIcon = h.context.cardProbe.current().icon;
     for (const method of ['POST', 'PUT']) {
       h.input('field-titulo', method === 'POST' ? 'Título inicial' : 'Título atualizado');
+      h.input('font-titulo', method === 'POST' ? '115' : '125');
       const { request, response } = await completeCaller(h, api, h.context.cardProbe.saveCard(), method === 'POST' ? 201 : 200);
       const payload = JSON.parse(request.options.body);
       assert.equal(request.options.method, method);
       assert.equal(payload.icon, defaultIcon, 'the default is not replaced in the test');
       assert.equal(payload.illustration, null);
+      assert.equal(payload.values._format, 'portrait');
+      assert.deepEqual(payload.values._fontScale, { titulo: method === 'POST' ? 115 : 125 });
       assert.deepEqual(Object.keys(payload).sort(), ['icon', 'illustration', 'mediaCrop', 'mediaId', 'mediaSize', 'mode', 'name', 'template', 'values', 'variant']);
       const { id, ...saved } = response.body;
       assert.deepEqual(saved, payload, 'real parseCard normalization keeps the submitted contract');
@@ -41,6 +45,9 @@ for (const template of ['comunicado', 'vaga', 'aniversariante', 'novo_funcionari
       assert.deepEqual(reopened.response.body, response.body);
       assert.equal(h.context.cardProbe.current().icon, defaultIcon);
       assert.deepEqual(plain(h.context.cardProbe.current().values), payload.values);
+      assert.equal(h.node('font-value-titulo').textContent, `${payload.values._fontScale.titulo}%`);
+      assert.equal(h.node(template === 'aniversariante' ? 'font-value-data' : 'font-value-subtitulo').textContent, '100%');
+      assert.equal(h.node('cardDimensions').textContent, '1080 × 1350 px');
       assert.equal(h.node('saveButton').disabled, false);
     }
     const auditActions = api.state.sql.filter(call => /INSERT INTO audit_log/.test(call.sql)).map(call => call.params[1]);
@@ -60,6 +67,7 @@ test('employee manual icon/illustration and existing photo/crop survive reopenin
     set src(value) { if (value) queueMicrotask(() => this.onload?.()); }
   };
   await completeCaller(h, api, h.context.cardProbe.openSavedCard(id), 200);
+  assert.equal(h.node('cardDimensions').textContent, '1080 × 1080 px');
   h.latest(`/api/autocard/media/${mediaId}`).resolve('blob:employee-contract-photo'); await drain();
   assert.equal(h.context.cardProbe.current().icon, 'heart');
   assert.equal(h.context.cardProbe.current().mediaStatus, 'ready');
@@ -70,6 +78,7 @@ test('employee manual icon/illustration and existing photo/crop survive reopenin
   assert.equal(saved.response.body.icon, 'users');
   assert.equal(saved.response.body.illustration, 'user-plus', 'user-plus remains a valid illustration only');
   assert.equal(saved.response.body.mediaId, mediaId);
+  assert.equal(saved.response.body.values._format, undefined);
   assert.deepEqual(saved.response.body.mediaCrop, mediaCrop);
   assert.equal(saved.response.body.variant, 'beige');
   await completeCaller(h, api, h.context.cardProbe.openSavedCard(id), 200);

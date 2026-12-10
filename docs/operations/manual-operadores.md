@@ -551,7 +551,7 @@ Leia a mensagem antes de continuar. Em confirmação pendente, use a tentativa i
 ### Criar o card
 
 1. Escolha um dos modelos da galeria: **Comunicado / Regra Interna**, **Vaga / Recrutamento**, **Aniversariante** ou **Novo funcionário**.
-2. Preencha os campos do modelo. A prévia acompanha as alterações.
+2. Preencha os campos do modelo. Ajuste **Fonte** ao lado de cada campo e confira a prévia. O percentual é relativo ao tamanho original daquela caixa; 100% restaura o padrão.
 3. Em **Variação visual**, escolha **Editorial claro**, **Noir** ou **Paper beige**.
 4. Use **Escolher ícone** para consultar a biblioteca.
 5. Nos modelos com mídia, use **Adicionar imagem** ou **Escolher ilustração**. Aguarde a imagem carregar.
@@ -562,12 +562,12 @@ Leia a mensagem antes de continuar. Em confirmação pendente, use a tentativa i
 
 1. Clique em **Salvar**, informe **Nome do card** e confirme.
 2. Aguarde **Card salvo no histórico compartilhado.**
-3. Clique em **Exportar PNG** e aguarde o download.
-4. Abra o PNG baixado e confira o conteúdo antes de distribuí-lo.
+3. Clique em **Exportar PNG** ou **Exportar PDF** e aguarde o download.
+4. Abra o arquivo baixado e confira o conteúdo antes de distribuí-lo.
 
-**Resultado:** o histórico guarda um card editável; a exportação gera um PNG com largura de 1080 px e a proporção da arte.
+**Resultado:** cards novos usam 1080 × 1350 px. Cards históricos sem formato continuam em 1080 × 1080 px, inclusive após edição ou duplicação. O PDF contém a mesma arte em uma página proporcional. Salvar guarda também os ajustes de fonte no histórico.
 
-> **Salvar e exportar são ações diferentes.** Baixar o PNG não salva automaticamente a versão no histórico.
+> **Salvar e exportar são ações diferentes.** Baixar o arquivo não salva automaticamente a versão no histórico.
 
 ### Reutilizar uma arte
 
@@ -580,7 +580,7 @@ Leia a mensagem antes de continuar. Em confirmação pendente, use a tentativa i
 
 ### Se a exportação estiver bloqueada
 
-Aguarde a imagem terminar de carregar e leia o aviso de excesso de conteúdo. Reduza o texto que estiver cortado. O Portal bloqueia a exportação quando a arte ultrapassa seus limites.
+Aguarde a imagem terminar de carregar e leia o aviso de excesso de conteúdo. Reduza o texto ou a fonte da caixa, ou ajuste a mídia. Texto e elementos gráficos cortados bloqueiam tanto o PNG quanto o PDF.
 
 ## AutoCard: divulgar uma vaga
 
@@ -778,7 +778,7 @@ Consulte o Super Admin sobre a permissão e a disponibilidade da área. A ausên
 | Notificações | **Salvar** grava o aviso e o agendamento. |
 | Academy | **Salvar curso**, **Salvar módulo** e **Salvar aula**, separadamente. |
 | Pages | **Salvar rascunho** grava; **Publicar página** libera aos leitores. |
-| AutoCard | **Salvar** guarda o editável; **Exportar PNG** baixa a arte. |
+| AutoCard | **Salvar** guarda o editável; **Exportar PNG** e **Exportar PDF** baixam a arte. |
 | Cards Pós | **Salvar** guarda o convite; **Exportar PDF** baixa o documento. |
 | Meu Perfil | **Salvar perfil**; foto e enquadramento têm controles próprios. |
 

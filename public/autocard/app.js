@@ -20,6 +20,57 @@ const templates = {
   institucional:{label:'Institucional / Diversos',badge:'Diversos',group:'Cards internos',defaultIcon:'info',layout:'default',media:true,fields:[['titulo','Título',40,'Ex: Nossa cultura'],['corpo','Corpo do texto',200,'Conteúdo livre...']]},
 };
 const activeTemplateKeys=['comunicado','vaga','aniversariante','novo_funcionario'];
+// These reserved keys travel with the existing values JSON (including duplication).
+// Missing format is always square; only a fresh selection gets the portrait marker.
+const fieldTargets = {
+  titulo: 'h2', subtitulo: '.sub', regraPrincipal: '.highlight', corpo: '.body',
+  data: '.birthday .card-kicker span,.employee-start strong,.date-box,.card-footer span',
+  descricao: '.vacancy-description p', prazo: '.vacancy-apply span:first-of-type',
+  contato: '.vacancy-apply span:last-of-type',
+  requisitos: '.vacancy-sections > div:first-child .requirements span',
+  beneficios: '.vacancy-sections > div:last-child .requirements span',
+};
+function fontScale(id) {
+  const n = current.values._fontScale?.[id];
+  return Number.isInteger(n) && n >= 60 && n <= 160 ? n : 100;
+}
+function cardHeight() { return current.values._format === 'portrait' ? 1350 : 1080; }
+function prepareLayout(card) {
+  if (!card) current.values._format = 'portrait';
+  $('cardCanvas').style.setProperty('aspect-ratio', `1080 / ${cardHeight()}`);
+  $('cardDimensions').textContent = `1080 × ${cardHeight()} px`;
+}
+function fontControl(id,label) {
+  return `<div class="font-control"><label for="font-${id}">Fonte</label><input type="range" aria-label="Tamanho da fonte: ${esc(label)}" id="font-${id}" min="60" max="160" step="5" value="${fontScale(id)}"><output for="font-${id}" id="font-value-${id}">${fontScale(id)}%</output></div>`;
+}
+function mountFontControls() {
+  for (const [id] of templates[current.template].fields) {
+    const slider = $(`font-${id}`);
+    slider.oninput = () => {
+      const scale = Number(slider.value);
+      if (scale === fontScale(id) || !Number.isInteger(scale) || scale < 60 || scale > 160) return;
+      const sizes = Object.fromEntries(templates[current.template].fields
+        .map(([key]) => [key, key === id ? scale : fontScale(key)]).filter(([,n]) => n !== 100));
+      if (Object.keys(sizes).length) current.values._fontScale = sizes;
+      else delete current.values._fontScale;
+      editRevision++;
+      $(`font-value-${id}`).textContent = `${scale}%`;
+      syncOverflow();
+    };
+  }
+}
+function applyFontScales(canvas) {
+  for (const [id] of templates[current.template]?.fields || []) {
+    const scale = fontScale(id);
+    const selector = id === 'data' && current.template === 'aniversariante' ? '.birthday .card-kicker span'
+      : id === 'data' && current.template === 'novo_funcionario' ? '.employee-start strong' : fieldTargets[id];
+    for (const el of canvas.querySelectorAll(selector)) {
+      // Start with the responsive template size, never a previously scaled value.
+      if (el.style.fontSize) el.style.removeProperty('font-size');
+      if (scale !== 100) el.style.fontSize = `${parseFloat(getComputedStyle(el).fontSize) * scale / 100}px`;
+    }
+  }
+}
 let current={template:null,values:{},icon:null,illustration:null,mode:'light',mediaSize:'medium',mediaId:null,mediaUrl: null,mediaCrop:{...DEFAULT_MEDIA_CROP},mediaStatus:'idle',editingId:null,fromHistory:false};
 let assetMode='icon';
 let mediaVersion=0;
@@ -65,7 +116,44 @@ function exportHasOverflow(){const status=$('contentOverflow');return status?.da
 function overflowLines(value){return String(value??'').split(/\r?\n/).map(line=>line.trim()).filter(Boolean)}
 function hasMeasuredOverflow(element){return [['scrollHeight','clientHeight'],['scrollWidth','clientWidth']].some(([scroll,client])=>{const scrollSize=element?.[scroll],clientSize=element?.[client];return Number.isFinite(scrollSize)&&Number.isFinite(clientSize)&&scrollSize>0&&scrollSize>clientSize})}
 function renderedTextOverflow(canvas){const selector='.card-shell,.card-shell .card-pad,.card-shell h2,.card-shell .sub,.card-shell .body,.card-shell .highlight,.card-shell .requirements,.card-shell .requirements span,.card-shell .vacancy-description,.card-shell .vacancy-description p,.card-shell .vacancy-overflow,.card-shell .vacancy-apply,.card-shell .employee-copy,.card-shell .employee-start,.card-shell .card-footer';if(!selector||!canvas?.querySelectorAll)return false;return [...canvas.querySelectorAll(selector)].some(hasMeasuredOverflow)}
-function syncOverflow(){const status=$('contentOverflow'),button=$('exportButton'),canvas=$('cardCanvas'),requirements=current.template==='vaga'?overflowLines(current.values?.requisitos):[],benefits=current.template==='vaga'?overflowLines(current.values?.beneficios):[],extraRequirements=Math.max(0,requirements.length-4),extraBenefits=Math.max(0,benefits.length-4),rect=canvas?.getBoundingClientRect?.(),validBounds=Boolean(rect&&Number.isFinite(rect.width)&&Number.isFinite(rect.height)&&rect.width>0&&rect.height>0),messages=[];if(extraRequirements||extraBenefits){const items=[];if(extraRequirements)items.push(`${extraRequirements} ${extraRequirements===1?'requisito':'requisitos'}`);if(extraBenefits)items.push(`${extraBenefits} ${extraBenefits===1?'benefício':'benefícios'}`);messages.push(`Reduza ${items.join(' e ')} além do limite visual antes de exportar.`)}if(renderedTextOverflow(canvas))messages.push('Ajuste o texto cortado no preview antes de exportar.');if(!validBounds)messages.push('Aguarde o preview obter dimensões válidas antes de exportar.');const overflow=messages.length>0;if(status){status.textContent=messages.join(' ');status.setAttribute('aria-live','polite');status.setAttribute('data-overflow',String(overflow));status.hidden=!overflow}if(button)button.disabled=overflow||exportInProgress;return overflow}
+function graphicClipped(canvas) {
+  // Measure frames rather than their intentionally cropped photos.
+  const graphics = canvas.querySelectorAll('svg,.card-footer img,.birthday-photo,.employee-photo,.card-media-frame,.card-illustration,.card-placeholder,.accent-bar');
+  for (const el of graphics) {
+    const box = el.getBoundingClientRect?.();
+    if (!box || !box.width || !box.height) continue;
+    for (let parent = el.parentElement; parent; parent = parent.parentElement) {
+      const bounds = parent.getBoundingClientRect();
+      const css = getComputedStyle(parent);
+      if ((parent === canvas || /hidden|clip|auto|scroll/.test(css.overflowX)) &&
+          (box.left < bounds.left - 1 || box.right > bounds.right + 1)) return true;
+      if ((parent === canvas || /hidden|clip|auto|scroll/.test(css.overflowY)) &&
+          (box.top < bounds.top - 1 || box.bottom > bounds.bottom + 1)) return true;
+      if (parent === canvas) break;
+    }
+  }
+  return false;
+}
+function syncOverflow(){
+  const status=$('contentOverflow'),canvas=$('cardCanvas'),messages=[];
+  applyFontScales(canvas);
+  if(current.template==='vaga'){
+    const items=[];
+    for(const [key,one,many] of [['requisitos','requisito','requisitos'],['beneficios','benefício','benefícios']]){
+      const n=overflowLines(current.values[key]).length-4;
+      if(n>0)items.push(`${n} ${n===1?one:many}`);
+    }
+    if(items.length)messages.push(`Reduza ${items.join(' e ')} além do limite visual antes de exportar.`);
+  }
+  if(renderedTextOverflow(canvas))messages.push('Ajuste o texto cortado no preview antes de exportar.');
+  if(graphicClipped(canvas))messages.push('Ajuste o elemento gráfico cortado na prévia antes de exportar.');
+  const rect=canvas?.getBoundingClientRect?.();
+  if(!rect||![rect.width,rect.height].every(n=>Number.isFinite(n)&&n>0))messages.push('Aguarde o preview obter dimensões válidas antes de exportar.');
+  const overflow=messages.length>0;
+  if(status){status.textContent=messages.join(' ');status.setAttribute('aria-live','polite');status.setAttribute('data-overflow',String(overflow));status.hidden=!overflow}
+  for(const id of ['exportButton','exportPdfButton']) $(id).disabled=overflow||exportInProgress;
+  return overflow;
+}
 function exportStillCurrent(generation,revision){const canvas=$('cardCanvas'),rect=canvas?.getBoundingClientRect?.();return generation===documentGeneration&&revision===editRevision&&exportMediaReady()&&!exportHasOverflow()&&Boolean(rect&&rect.width>0&&rect.height>0)}
 function exportBlockedMessage(){if(!exportMediaReady())return 'Aguarde a imagem terminar de carregar antes de exportar.';if(exportHasOverflow())return $('contentOverflow')?.textContent||'Corrija o excesso de conteúdo antes de exportar.';return 'O card ainda não possui dimensões válidas para exportação.'}
 function finishMediaOperation(operation,reload=true){if(pendingMediaOperation!==operation)return false;const previous=operation.previous,pendingLoad=previous.pendingLoad;if(pendingMediaLoad===pendingLoad){pendingMediaLoad=null;revokePendingMediaUrl(pendingLoad)}current.mediaId=previous.mediaId;current.mediaUrl=previous.mediaUrl;current.mediaCrop={...previous.mediaCrop};pendingMediaOperation=null;$('cropButton')?.classList.toggle('hidden',!current.mediaUrl);operation.mediaRestorePending=Boolean(current.mediaId&&!current.mediaUrl);if(operation.mediaRestorePending&&reload){const version=++mediaVersion;setMediaStatus('loading');loadMedia(current.mediaId,version,false)}else if(!operation.mediaRestorePending)setMediaStatus(previous.mediaStatus|| (current.mediaUrl?'ready':'idle'));return true}
@@ -106,8 +194,8 @@ function handlePageHide(){documentGeneration+=1;if($('cropDialog')?.open)finishC
 page.listen(window,'pagehide',handlePageHide);page.listen(window,'pageshow',event=>{if(event.persisted&&current.mediaId&&!current.mediaUrl)loadMedia(current.mediaId,mediaVersion)});const renderCardBeforeResize=renderCard;renderCard=(...args)=>{renderCardBeforeResize(...args);syncCropResizeObserver()};
 const renderCardWithOverflow=renderCard;renderCard=(...args)=>{renderCardWithOverflow(...args);syncOverflow()};window.__autocardSyncOverflow=syncOverflow;
 function renderGallery(){const groups=['Cards internos'];$('templateGallery').innerHTML=`<h2>Escolha o modelo para começar</h2><p class="gallery-intro">Personalize o conteúdo, confira a prévia e exporte seu card.</p>${groups.map(group=>`<div class="template-group"><h3>${group}</h3><div class="template-grid">${Object.entries(templates).filter(([key,t])=>activeTemplateKeys.includes(key)&&t.group===group).map(([key,t])=>`<button class="template-tile" type="button" data-template="${key}"><div class="wire" aria-hidden="true">${icon(t.defaultIcon,24)}<span>↗</span></div><strong>${t.label}</strong><small>${t.media?'Imagem ou ilustração + texto':'Texto estruturado e direto'}</small><span class="template-start">Usar modelo →</span></button>`).join('')}</div></div>`).join('')}`;document.querySelectorAll('#templateGallery [data-template]').forEach(button=>button.onclick=()=>selectTemplate(button.dataset.template));activateIcons()}
-function selectTemplate(key,card=null){const t=templates[key];if(!t||!allowNavigation())return false;navigationConfirmed=false;editRevision=0;const version=invalidateMediaForNavigation();current={template:key,values:{...(card?.values||{})},icon:card?.icon||t.defaultIcon,illustration:card?.illustration||null,mode:card?.variant==='noir'?'dark':card?.variant==='beige'?'beige':card?.mode||'light',mediaSize:card?.mediaSize||'medium',mediaId:card?.mediaId||null,mediaUrl:null,mediaCrop:normalizeMediaCrop(card?.mediaCrop),mediaStatus:card?.mediaId?'loading':'idle',editingId:card?.id||null,fromHistory:Boolean(card)};$('templateGallery').classList.add('hidden');$('editorView').classList.remove('hidden');$('templateTitle').textContent=t.label;$('templateBadge').textContent=t.badge;$('templateGroup').textContent=t.group;$('backButton').textContent=card?'← Voltar ao histórico':'← Trocar modelo';buildFields();updateControls();setMediaStatus(current.mediaId?'loading':'idle');savedSnapshot=snapshotPayload();renderCard();if(current.mediaId)loadMedia(current.mediaId,version,false);return true}
-function buildFields(){const t=templates[current.template];$('fields').innerHTML=t.fields.map(([id,label,max,placeholder])=>`<div class="field"><label for="field-${id}"><span>${label}</span><small id="count-${id}">0/${max}</small></label>${id==='corpo'||id==='regraPrincipal'||id==='descricao'||id==='requisitos'||id==='beneficios'?`<textarea id="field-${id}" maxlength="${max}" placeholder="${placeholder}">${esc(current.values[id])}</textarea>`:`<input id="field-${id}" maxlength="${max}" placeholder="${placeholder}" value="${esc(current.values[id])}">`}</div>`).join('');t.fields.forEach(([id,,max])=>{const field=$(`field-${id}`);field.oninput=()=>{if(String(current.values[id]??'')!==field.value){current.values[id]=field.value;editRevision+=1}$(`count-${id}`).textContent=`${field.value.length}/${max}`;renderCard()};field.dispatchEvent(new Event('input'))});$('illustrationButton').classList.toggle('hidden',!t.media);$('imageButton').classList.toggle('hidden',!t.media);$('mediaSizeControl').classList.toggle('hidden',!t.media||t.layout==='employee')}
+function selectTemplate(key,card=null){const t=templates[key];if(!t||!allowNavigation())return false;navigationConfirmed=false;editRevision=0;const version=invalidateMediaForNavigation();current={template:key,values:{...(card?.values||{})},icon:card?.icon||t.defaultIcon,illustration:card?.illustration||null,mode:card?.variant==='noir'?'dark':card?.variant==='beige'?'beige':card?.mode||'light',mediaSize:card?.mediaSize||'medium',mediaId:card?.mediaId||null,mediaUrl:null,mediaCrop:normalizeMediaCrop(card?.mediaCrop),mediaStatus:card?.mediaId?'loading':'idle',editingId:card?.id||null,fromHistory:Boolean(card)};$('templateGallery').classList.add('hidden');$('editorView').classList.remove('hidden');$('templateTitle').textContent=t.label;$('templateBadge').textContent=t.badge;$('templateGroup').textContent=t.group;$('backButton').textContent=card?'← Voltar ao histórico':'← Trocar modelo';prepareLayout(card);buildFields();mountFontControls();updateControls();setMediaStatus(current.mediaId?'loading':'idle');savedSnapshot=snapshotPayload();renderCard();if(current.mediaId)loadMedia(current.mediaId,version,false);return true}
+function buildFields(){const t=templates[current.template];$('fields').innerHTML=t.fields.map(([id,label,max,placeholder])=>`<div class="field"><label for="field-${id}"><span>${label}</span><small id="count-${id}">0/${max}</small></label>${id==='corpo'||id==='regraPrincipal'||id==='descricao'||id==='requisitos'||id==='beneficios'?`<textarea id="field-${id}" maxlength="${max}" placeholder="${placeholder}">${esc(current.values[id])}</textarea>`:`<input id="field-${id}" maxlength="${max}" placeholder="${placeholder}" value="${esc(current.values[id])}">`}${fontControl(id,label)}</div>`).join('');t.fields.forEach(([id,,max])=>{const field=$(`field-${id}`);field.oninput=()=>{if(String(current.values[id]??'')!==field.value){current.values[id]=field.value;editRevision+=1}$(`count-${id}`).textContent=`${field.value.length}/${max}`;renderCard()};field.dispatchEvent(new Event('input'))});$('illustrationButton').classList.toggle('hidden',!t.media);$('imageButton').classList.toggle('hidden',!t.media);$('mediaSizeControl').classList.toggle('hidden',!t.media||t.layout==='employee')}
 function updateControls(){document.querySelectorAll('[data-mode]').forEach(b=>{const active=b.dataset.mode===current.mode;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active))});document.querySelectorAll('[data-size]').forEach(b=>{const active=b.dataset.size===current.mediaSize;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active))});$('iconPreview').innerHTML=icon(current.icon,18);activateIcons()}
 function mediaHtml(t,theme){if(current.mediaUrl)return `<div class="card-media-frame"><img class="card-media" src="${current.mediaUrl}" style="${cropStyle(current.mediaCrop)}" alt=""></div>`;if(current.illustration)return `<div class="card-illustration" style="background:${theme.muted};color:${theme.accent}">${icon(current.illustration,Math.round(mediaHeight()*.45))}</div>`;return `<div class="card-placeholder" style="background:${theme.muted};color:${theme.subtext}">${icon('image',28)}<small>Escolha uma imagem ou ilustração</small></div>`}
 function mediaHeight(){return {small:88,medium:132,large:176}[current.mediaSize]||132}
@@ -125,13 +213,13 @@ async function loadSaved(offset = savedOffset){const {search,filter,key}=savedQu
 function showTab(tab){const active=document.querySelector('.tab.active')?.dataset.tab;if(active===tab)return true;if(!allowNavigation())return false;invalidateMediaForNavigation();document.querySelectorAll('.tab').forEach(b=>{const selected=b.dataset.tab===tab;b.classList.toggle('active',selected);b.setAttribute('aria-pressed',String(selected))});$('createView').classList.toggle('hidden',tab!=='create');$('savedView').classList.toggle('hidden',tab!=='saved');if(tab==='saved')loadSaved().catch(e=>toast(e.message));else if(current.mediaId)reloadCurrentMedia();return true}
 function buildFilters(){const filters=[['','Todos'],...activeTemplateKeys.map(key=>[key,templates[key].badge])];$('savedFilters').innerHTML=filters.map(([key,label],index)=>`<button class="filter${index===0?' active':''}" data-template="${key}">${label}</button>`).join('');document.querySelectorAll('.filter').forEach(button=>button.onclick=()=>{document.querySelectorAll('.filter').forEach(item=>item.classList.remove('active'));button.classList.add('active');reloadSaved()})}
 function handleBeforeUnload(event){if(navigationConfirmed||!isDirty())return;event.preventDefault?.();event.returnValue=''}
-async function exportCard(){
-  const startedGeneration=documentGeneration,startedRevision=editRevision,button=$('exportButton');
+async function exportCard(type='PNG'){
+  const startedGeneration=documentGeneration,startedRevision=editRevision,button=$(type==='PDF'?'exportPdfButton':'exportButton');
   if(!button||exportInProgress||!page.active)return;
   const wasDisabled=button.disabled,previousText=button.textContent;
   const recheck=()=>{if(!page.active)return false;syncOverflow();const ready=exportStillCurrent(startedGeneration,startedRevision);if(ready)button.disabled=true;return ready};
   if(!recheck()){toast(exportBlockedMessage());return}
-  exportInProgress=true;button.disabled=true;button.textContent='Gerando PNG…';toast('Gerando PNG…');
+  exportInProgress=true;button.disabled=true;button.textContent=`Gerando ${type}…`;toast(button.textContent);
   try{
     if(document.fonts?.ready){
       if(!recheck()){toast(exportBlockedMessage());return}
@@ -153,7 +241,10 @@ async function exportCard(){
     if(startedGeneration!==documentGeneration||startedRevision!==editRevision)return;
     if(!recheck()){toast(exportBlockedMessage());return}
     const rect=canvas.getBoundingClientRect();const width=rect.width;const height=rect.height;const scale=1080/width;
-    const rendered=await page.wait(html2canvas(canvas,{scale,width,height,backgroundColor:null,
+    // Supplying the target avoids html2canvas flooring fractional scaled bounds.
+    const raster=document.createElement('canvas');
+    raster.width=1080;raster.height=cardHeight();
+    const rendered=await page.wait(html2canvas(canvas,{canvas:raster,scale,width,height,backgroundColor:null,
       onclone(_document,clonedCanvas){
         // The clone may lose the page scrollbar; keep the measured preview geometry.
         clonedCanvas.style.width=`${width}px`;
@@ -162,13 +253,21 @@ async function exportCard(){
     }));
     if(startedGeneration!==documentGeneration||startedRevision!==editRevision)return;
     if(!recheck()){toast(exportBlockedMessage());return}
-    const link=document.createElement('a');link.download=`card-ownerinc-${current.template}.png`;link.href=rendered.toDataURL('image/png');
+    const image=rendered.toDataURL('image/png');
     if(!recheck())return;
-    link.click();toast('PNG gerado; download solicitado ao navegador.');
+    if(type==='PDF'){
+      const pdf=new window.jspdf.jsPDF({orientation:'portrait',unit:'pt',format:[810,cardHeight()*.75],compress:true});
+      pdf.addImage(image,'PNG',0,0,810,cardHeight()*.75);
+      pdf.save(`card-ownerinc-${current.template}.pdf`);
+    }else{
+      const link=document.createElement('a');link.download=`card-ownerinc-${current.template}.png`;link.href=image;link.click();
+    }
+    toast(`${type} gerado; download solicitado ao navegador.`);
   }catch(error){if(startedGeneration===documentGeneration&&startedRevision===editRevision)toast('Não foi possível exportar o card.')}
   finally{exportInProgress=false;if(page.active){button.textContent=previousText;const overflow=syncOverflow();if(!overflow)button.disabled=wasDisabled}}
 }
 // Native focus scrolling does not account for the overlapping sticky actions.
+$('exportPdfButton').onclick=()=>exportCard('PDF');
 const editorPanel = document.querySelector('.editor-panel');
 if (editorPanel) page.listen(editorPanel, 'focusin', event => {
   const target = event.target;
