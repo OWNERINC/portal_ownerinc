@@ -43,6 +43,10 @@ export async function testOnceConcurrency(pool, template) {
     const results = await Promise.all([enqueue(api,req,data),enqueue(api,req,data)]);
     assert.equal(results[0].id,results[1].id);
     assert.equal(results.filter(row=>row.replay).length,1);
+    if (template) for (const role of [api,cron]) {
+      await assert.rejects(role.query('UPDATE reminders SET once_email_preset=NULL WHERE id=$1',[results[0].id]),
+        {code:'42501'},'the runtime role must not rewrite a confirmed snapshot');
+    }
     const captured = [];
     const send = async msg => {
       assert.equal(msg.to,mailbox); captured.push(msg.to);

@@ -47,7 +47,10 @@ async function grantRuntimeAccess(client) {
     GRANT SELECT, INSERT ON page_revisions, page_revision_job_titles, page_media, page_revision_media, page_requests TO portal_api;
     GRANT SELECT, INSERT, UPDATE, DELETE ON pending_registrations TO portal_api;
     GRANT SELECT, INSERT, UPDATE, DELETE ON firebase_cleanup_queue TO portal_api;
-    GRANT SELECT, INSERT, UPDATE, DELETE ON knowledge_base, reminders, academy, benefits TO portal_api;
+    GRANT SELECT, INSERT, UPDATE, DELETE ON knowledge_base, academy, benefits TO portal_api;
+    GRANT SELECT, INSERT, DELETE ON reminders TO portal_api;
+    GRANT UPDATE (title, description, trigger_day, target_users, channel, active, updated_at, once_state, once_snapshot)
+      ON reminders TO portal_api;
     GRANT SELECT, INSERT, UPDATE, DELETE ON
       academy_course_job_titles, academy_modules, academy_lessons, academy_lesson_progress TO portal_api;
     GRANT SELECT ON notifications_log TO portal_api;
@@ -58,9 +61,8 @@ async function grantRuntimeAccess(client) {
     GRANT SELECT, INSERT, UPDATE, DELETE ON pos_cards, pos_card_media TO portal_api;
     GRANT SELECT, INSERT, UPDATE ON audit_log TO portal_api;
     GRANT SELECT, INSERT, UPDATE, DELETE ON user_import_jobs, user_import_rows TO portal_api;
-    GRANT SELECT, UPDATE ON users, reminders TO portal_cron;
-    GRANT SELECT ON reminder_email_presets TO portal_cron;
-    GRANT INSERT ON reminder_email_presets TO portal_api;
+    GRANT SELECT, UPDATE ON users TO portal_cron;
+    GRANT SELECT, UPDATE (once_state, updated_at) ON reminders TO portal_cron;
     GRANT SELECT (id, active) ON job_titles TO portal_cron;
     GRANT SELECT, INSERT, UPDATE, DELETE ON notifications_log TO portal_cron;
     GRANT SELECT, INSERT, UPDATE ON cron_status TO portal_cron;

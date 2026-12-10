@@ -119,16 +119,11 @@ async function enqueue(pool, req, data) {
     const preview = await resolvePreview(db, actor, data);
     if (preview.confirmation !== confirmation) fail(409, 'A prévia mudou. Revise a audiência e o horário novamente.');
     const { rows: [row] } = await db.query(`INSERT INTO reminders
-      (title,description,target_users,created_by,scheduled_at,once_state,once_snapshot,request_key,request_hash,id)
-      VALUES ($1,$2,$3::jsonb,$4,COALESCE($5::timestamptz,clock_timestamp()),'pending',$6::jsonb,$7,$8,COALESCE($9::uuid,gen_random_uuid()))
+      (title,description,target_users,created_by,scheduled_at,once_state,once_snapshot,request_key,request_hash,id,once_email_preset)
+      VALUES ($1,$2,$3::jsonb,$4,COALESCE($5::timestamptz,clock_timestamp()),'pending',$6::jsonb,$7,$8,COALESCE($9::uuid,gen_random_uuid()),$10::jsonb)
       RETURNING id, scheduled_at, once_state`, [data.title, data.description,
       JSON.stringify(preview.recipients.map(r => r.uid)), actor, preview.scheduled_at,
-      JSON.stringify(preview.snapshot), request_key, fingerprint, preview.id || null]);
-    if (preview.email) {
-      const {version,model,action_time,destination} = preview.email;
-      await db.query(`INSERT INTO reminder_email_presets(reminder_id,version,model,action_time,destination)
-        VALUES($1,$2,$3,$4,$5)`, [row.id,version,model,action_time,destination]);
-    }
+      JSON.stringify(preview.snapshot), request_key, fingerprint, preview.id || null, preview.email || null]);
     return row;
   }, { targetId: row => row.id, details: row => ({ replay: !!row.replay }) });
 }

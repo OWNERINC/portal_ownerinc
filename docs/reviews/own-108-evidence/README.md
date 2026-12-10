@@ -56,6 +56,37 @@ de segredos e `docker compose config --quiet` passaram. O npm foi invocado
 com `--prefix` apontando para este worktree: a descoberta automática no
 workspace pai encontra nomes de pacotes duplicados.
 
+### Correção de recuperação — PR #110
+
+No [job Linux 149174283150](https://github.com/OWNERINC/portal_ownerinc/actions/runs/48552887233/job/149174283150),
+o dump pré-042 não conhecia a tabela auxiliar da primeira 045. O `pg_restore`
+tentava remover `reminders_pkey`, ainda referenciada pela FK dessa tabela.
+A 045 não publicada agora só acrescenta `reminders.once_email_preset` e um
+`CHECK` na própria tabela. Não há cleanup novo, `CASCADE` novo nem mudança no receiver.
+
+| Gate local (Windows, PostgreSQL/pg_dump/pg_restore 16.10, somente loopback) | Resultado |
+| --- | --- |
+| `node scripts/test-pages-recovery.mjs` | Passou primeiro com o ensaio original da PR e novamente com o cenário adicional. Dump real pré-045 com mensal e envio único legado, upgrade, inserção de um preset e restore ordinário. Schema completo igual à referência restaurada, ledger com timestamps e linhas idênticos. Re-upgrade acrescentou apenas o snapshot nulo às linhas restauradas. |
+| `npm run test:migrations` (`bootstrap` e `upgrade`, bancos vazios separados) | Ambos passaram. `UPDATE once_email_preset` recusado para API e cron (SQLSTATE `42501`); os updates necessários ao fluxo, o replay e o lock concorrente funcionaram. |
+| `npm run test:migration-readiness` | Passou em banco vazio separado, sem depender de relações editoriais. |
+| `node --test tests/unit/{api-routes,one-time-reminders,pages-recovery}.test.mjs` (ou informe os três arquivos explicitamente) | 39/39 passaram com o ensaio Chromium e SMTP local ativo. Consultas, inclusive de gestor, e respostas das mutações não serializam snapshots privados. |
+| `npm run verify` | 1.346 aprovados, 3 omissões descritas acima, zero falhas. |
+
+Para reproduzir os gates nativos, use os passos de `.github/workflows/ci.yml`
+em cluster PG16 **novo e autorizado**, `NODE_ENV=test`,
+`MIGRATION_TEST_DISPOSABLE=true`, `MIGRATION_TEST_CLUSTER_ID` conferido no cluster,
+URLs loopback com porta explícita e senhas efêmeras. O ensaio de recovery exige
+o banco vazio `portal_test_pages_recovery`, Bash e `PG_DUMP_PATH` /
+`PG_RESTORE_PATH` para os clientes 16. Não use `MIGRATION_TEST_SETUP` nesse
+ensaio; para `test:migrations` use `bootstrap` ou `upgrade`. Os testes via
+PGlite/Chromium usam as variáveis descritas acima. Não reutilizar bancos reais.
+
+Na primeira execução do bootstrap do patch, uma asserção ainda esperava
+`UPDATE` da tabela inteira para o cron. Ela agora verifica os updates de coluna
+necessários e nega alteração do preset. Os ensaios completos subsequentes
+passaram. Estes resultados são locais: não substituem o novo CI Linux, o
+build/scan das imagens ou a decisão de deploy. Nenhuma mensagem externa foi enviada.
+
 **Reversão:** consulte [ordem de rollout e pausa](../../architecture/data-flow.md#modo-de-envio-único-own-249).
 O primeiro passo é desativar só a flag de novos modelos. Não reverta o worker
 enquanto houver modelos confirmados na fila.

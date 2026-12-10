@@ -8,8 +8,12 @@ const {
 
 const router = express.Router();
 require('../one-time-reminders').registerOneTimeRoutes(router, { pool, authMiddleware, can, forbidden });
+// One closed projection for SQL and JSON, including manager and mutation responses.
+const fields = ['id','title','description','trigger_day','scheduled_at','once_state','target_users',
+  'channel','active','created_by','updated_at','created_at'];
+const columns = fields.join(', ');
 function publicReminder(row, manager = false) {
-  const { once_snapshot, request_key, request_hash, ...result } = row;
+  const result = Object.fromEntries(fields.map(key => [key, row[key]]));
   if (row.scheduled_at && !manager) {
     delete result.target_users;
     result.personal = true;
@@ -153,7 +157,7 @@ router.get('/upcoming', authMiddleware, async (req, res, next) => {
     OR target_users ? $2
   ) ${currentOnceAudience('$2')}`;
   try {
-    const { rows } = await pool.query(`SELECT * FROM reminders ${where}
+    const { rows } = await pool.query(`SELECT ${columns} FROM reminders ${where}
       AND (scheduled_at IS NULL OR (once_state='pending' AND scheduled_at BETWEEN now() AND now()+INTERVAL '8 days'))
       ORDER BY trigger_day, id`, [audience, req.user.uid]);
     const start = brasiliaDate();
@@ -189,7 +193,7 @@ router.get('/', authMiddleware, async (req, res, next) => {
   try {
     if (!viewAll) {
       const { rows } = await pool.query(
-        `SELECT * FROM reminders ${where} ORDER BY scheduled_at DESC NULLS LAST, trigger_day, id`,
+        `SELECT ${columns} FROM reminders ${where} ORDER BY scheduled_at DESC NULLS LAST, trigger_day, id`,
         params,
       );
       return res.set('X-Total-Count', String(rows.length))
@@ -199,7 +203,7 @@ router.get('/', authMiddleware, async (req, res, next) => {
     const countResult = await pool.query(`SELECT COUNT(*)::integer AS count FROM reminders ${where}`, params);
     const listParams = [...params, page.limit, page.offset];
     const { rows } = await pool.query(
-      `SELECT * FROM reminders ${where} ORDER BY scheduled_at DESC NULLS LAST, trigger_day, id
+      `SELECT ${columns} FROM reminders ${where} ORDER BY scheduled_at DESC NULLS LAST, trigger_day, id
        LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
       listParams
     );
@@ -232,7 +236,7 @@ router.get('/:id', authMiddleware, async (req, res, next) => {
       return res.status(404).json({ error: 'Reminder not found.', requestId: req.id });
     }
     const { rows } = await pool.query(
-      `SELECT * FROM reminders
+      `SELECT ${columns} FROM reminders
         WHERE id = $1 AND ${visible} ${scope}`,
       params,
     );
@@ -256,12 +260,12 @@ router.post('/', authMiddleware, async (req, res, next) => {
     const row = await withAudit(pool, req, 'reminder.create', 'reminder', async (db) => {
       const { rows } = await db.query(
         `INSERT INTO reminders (title, description, trigger_day, target_users, channel, active, created_by)
-         VALUES ($1, $2, $3, $4::jsonb, $5, $6, $7) RETURNING *`,
+         VALUES ($1, $2, $3, $4::jsonb, $5, $6, $7) RETURNING ${columns}`,
         [title.trim(), description, trigger_day, JSON.stringify(target_users), channel, active, req.user.uid]
       );
       return rows[0];
     }, { targetId: (result) => result.id });
-    res.status(201).json({ ...row, content_url: reminderContentUrl(row.id) });
+    res.status(201).json({ ...publicReminder(row, true), content_url: reminderContentUrl(row.id) });
   } catch (error) {
     next(error);
   }
@@ -275,13 +279,13 @@ router.put('/:id', authMiddleware, async (req, res, next) => {
       const { title, description, trigger_day, target_users, channel, active } = req.body;
       const { rows } = await db.query(
         `UPDATE reminders SET title=$2, description=$3, trigger_day=$4, target_users=$5::jsonb,
-           channel=$6, active=$7, updated_at=NOW() WHERE id=$1 AND scheduled_at IS NULL RETURNING *`,
+           channel=$6, active=$7, updated_at=NOW() WHERE id=$1 AND scheduled_at IS NULL RETURNING ${columns}`,
         [req.params.id, title.trim(), description, trigger_day, JSON.stringify(target_users), channel, active]
       );
       return rows[0];
     }, { targetId: req.params.id });
     if (!row) return res.status(404).json({ error: 'Reminder not found.', requestId: req.id });
-    res.json({ ...row, content_url: reminderContentUrl(row.id) });
+    res.json({ ...publicReminder(row, true), content_url: reminderContentUrl(row.id) });
   } catch (error) {
     next(error);
   }

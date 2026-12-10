@@ -22,8 +22,8 @@ async function transaction(db, fn) {
 
 async function nextDecision(db) {
   return transaction(db, async () => {
-    const { rows: [r] } = await db.query(`SELECT r.id,r.title,r.description,r.scheduled_at,r.once_state,to_jsonb(p) AS preset
-      FROM reminders r LEFT JOIN reminder_email_presets p ON p.reminder_id=r.id
+    const { rows: [r] } = await db.query(`SELECT r.id,r.title,r.description,r.scheduled_at,r.once_state,r.once_email_preset AS preset
+      FROM reminders r
       WHERE active AND once_state IN ('pending','processing') AND scheduled_at <= now()
       ORDER BY scheduled_at,r.id LIMIT 1 FOR UPDATE OF r`);
     if (!r) return null;

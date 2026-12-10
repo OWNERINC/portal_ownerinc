@@ -687,7 +687,9 @@ try {
          AND NOT has_table_privilege('portal_cron', 'public.users', 'INSERT')
          AND NOT has_table_privilege('portal_cron', 'public.users', 'DELETE')) AS cron_users_lock,
        (has_table_privilege('portal_cron', 'public.reminders', 'SELECT')
-         AND has_table_privilege('portal_cron', 'public.reminders', 'UPDATE')
+         AND has_column_privilege('portal_cron', 'public.reminders', 'once_state', 'UPDATE')
+         AND has_column_privilege('portal_cron', 'public.reminders', 'updated_at', 'UPDATE')
+         AND NOT has_column_privilege('portal_cron', 'public.reminders', 'once_email_preset', 'UPDATE')
          AND NOT has_table_privilege('portal_cron', 'public.reminders', 'INSERT')
          AND NOT has_table_privilege('portal_cron', 'public.reminders', 'DELETE')) AS cron_reminders_lock,
       (has_table_privilege('portal_api', 'public.autocard_cards', 'SELECT')

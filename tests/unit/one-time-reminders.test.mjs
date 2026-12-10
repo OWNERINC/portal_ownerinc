@@ -113,7 +113,7 @@ test('SQL, rotas e worker com SMTP em loopback; sem conexão a SMTP/Firebase/DB 
     UPDATE users SET permissions='{"accountDisabled":true}' WHERE uid='dora';
     UPDATE users SET firebase_enable_pending=true WHERE uid='eva';
     INSERT INTO reminders(title,trigger_day) VALUES('Mensal',31);
-    ALTER TABLE reminders DROP CONSTRAINT reminders_schedule_check, DROP COLUMN scheduled_at,
+    ALTER TABLE reminders DROP COLUMN once_email_preset, DROP CONSTRAINT reminders_schedule_check, DROP COLUMN scheduled_at,
       DROP COLUMN once_state,DROP COLUMN request_hash,DROP COLUMN request_key,DROP COLUMN once_snapshot,
       ALTER COLUMN trigger_day SET NOT NULL;`);
   await db.exec(await readFile('api/db/migrations/044_one_time_notifications.sql', 'utf8'));
@@ -258,7 +258,19 @@ test('SQL, rotas e worker com SMTP em loopback; sem conexão a SMTP/Firebase/DB 
     if (template === 'deadline') await post('/once',{...payload,action_time:'2099-04-20T13:30'}).expect(409);
     const {body:{id}} = await post('/once',payload).expect(201);
     const destination = template==='opportunities' ? 'https://ownerinc.vagas.solides.com.br/' : `http://127.0.0.1:8080/reminders.html#reminder-${id}`;
-    assert.equal((await db.query('SELECT destination FROM reminder_email_presets WHERE reminder_id=$1',[id])).rows[0].destination,destination);
+    const {rows:[{once_email_preset}]} = await db.query('SELECT once_email_preset FROM reminders WHERE id=$1',[id]);
+    assert.deepEqual(once_email_preset,{version:1,model:template,action_time:b.action_time || null,destination});
+    if (template==='announcement') {
+      for (const invalid of [{}, {...once_email_preset,version:2}, {...once_email_preset,model:'deadline'}]) {
+        await assert.rejects(db.query('UPDATE reminders SET once_email_preset=$2 WHERE id=$1',[id,invalid]),{code:'23514'});
+      }
+      await assert.rejects(db.query('UPDATE reminders SET once_email_preset=$1 WHERE scheduled_at IS NULL',[once_email_preset]),{code:'23514'});
+    }
+    for (const [path,viewer] of [[`/${id}`,'ana'],[`/${id}`,'admin'],['','ana'],['?all=true','admin']]) {
+      const {body:response} = await http.get(`/r${path}`).set('test-user',viewer).expect(200);
+      const row = Array.isArray(response) ? response.find(r=>r.id===id) : response;
+      assert.ok(row && !('once_email_preset' in row) && !('once_snapshot' in row) && !('request_hash' in row));
+    }
     assert.ok(p.content.text.includes(destination));
     process.env.ONE_TIME_EMAIL_PRESETS_ENABLED='false';
     assert.equal((await post('/once',payload).expect(200)).body.id,id);
