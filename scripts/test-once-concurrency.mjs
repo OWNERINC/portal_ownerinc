@@ -8,7 +8,7 @@ const require = createRequire(import.meta.url);
 const { draft, resolvePreview, enqueue } = require('../api/one-time-reminders');
 const { runOneTime } = require('../cron/one-time-reminders');
 
-export async function testOnceConcurrency(pool) {
+export async function testOnceConcurrency(pool, template) {
   requireDisposableMigrationEnvironment();
   assert.equal(process.env.NODE_ENV, 'test');
   await assertApprovedMigrationCluster(pool);
@@ -29,12 +29,15 @@ export async function testOnceConcurrency(pool) {
   });
   const api = asRole('portal_api'), cron = asRole('portal_cron');
   const original = process.env.ONE_TIME_NOTIFICATIONS_ENABLED;
+  const priorPresets = process.env.ONE_TIME_EMAIL_PRESETS_ENABLED;
   const url = process.env.PORTAL_PUBLIC_URL;
   try {
     process.env.ONE_TIME_NOTIFICATIONS_ENABLED='true';
+    process.env.ONE_TIME_EMAIL_PRESETS_ENABLED=template ? 'true' : 'false';
     process.env.PORTAL_PUBLIC_URL='https://fixture.invalid';
     await pool.query('INSERT INTO users(uid,email,name) VALUES ($1,$2,$1)', [uid, mailbox]);
-    const data = draft({ title:'Fixture',when:'now',user_uids:[uid],job_title_ids:[] },false);
+    const data = draft({ title:'Fixture',when:'now',user_uids:[uid],job_title_ids:[],
+      ...(template && {template,request_key:key}) },false);
     const { confirmation } = await resolvePreview(api,uid,data);
     const req = { user:{uid}, id:key, body:{request_key:key,confirmation} };
     const results = await Promise.all([enqueue(api,req,data),enqueue(api,req,data)]);
@@ -43,6 +46,8 @@ export async function testOnceConcurrency(pool) {
     const captured = [];
     const send = async msg => {
       assert.equal(msg.to,mailbox); captured.push(msg.to);
+      if (template) { assert.match(msg.html,/Ler comunicado/); assert.equal(msg.attachments.length,1); }
+      else assert.equal(msg.html,undefined);
       // A second real DB session competes while SMTP is outstanding.
       assert.deepEqual(await runOneTime({database:cron,send:()=>assert.fail('duplicate claim')}),{busy:true});
       const cancel = await api.query(`UPDATE reminders SET once_state='cancelled',active=false
@@ -57,6 +62,7 @@ export async function testOnceConcurrency(pool) {
     console.log('One-time notification: concurrent request replay, second worker denial, cancel-after-claim and single capture: PASS');
   } finally {
     if (original === undefined) delete process.env.ONE_TIME_NOTIFICATIONS_ENABLED; else process.env.ONE_TIME_NOTIFICATIONS_ENABLED=original;
+    if (priorPresets === undefined) delete process.env.ONE_TIME_EMAIL_PRESETS_ENABLED; else process.env.ONE_TIME_EMAIL_PRESETS_ENABLED=priorPresets;
     if (url === undefined) delete process.env.PORTAL_PUBLIC_URL; else process.env.PORTAL_PUBLIC_URL=url;
     await pool.query('DELETE FROM notifications_log WHERE user_uid=$1',[uid]);
     await pool.query('DELETE FROM audit_log WHERE request_id=$1 AND actor_uid=$2',[key,uid]);

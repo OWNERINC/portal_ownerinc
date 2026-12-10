@@ -236,6 +236,15 @@ CREATE UNIQUE INDEX IF NOT EXISTS reminders_once_request ON reminders(created_by
 CREATE INDEX IF NOT EXISTS reminders_once_due ON reminders(scheduled_at,id)
   WHERE once_state IN ('pending','processing');
 
+CREATE TABLE IF NOT EXISTS reminder_email_presets (
+  reminder_id UUID PRIMARY KEY REFERENCES reminders(id) ON DELETE CASCADE,
+  version SMALLINT NOT NULL CHECK (version = 1),
+  model TEXT NOT NULL CHECK (model IN ('plain','announcement','opportunities','deadline')),
+  action_time VARCHAR(16),
+  destination TEXT NOT NULL,
+  CHECK ((model = 'deadline') = (action_time IS NOT NULL))
+);
+
 CREATE TABLE IF NOT EXISTS academy (
   id           UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
   title        TEXT        NOT NULL,

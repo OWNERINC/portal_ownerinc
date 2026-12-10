@@ -42,6 +42,7 @@ const expectedVersions = [
   '042_pages_reference_fidelity',
   '043_knowledge_documents',
   '044_one_time_notifications',
+  '045_reminder_email_presets',
 ];
 
 const historicalVersions = Object.freeze([
@@ -395,6 +396,14 @@ async function verifyMigrations() {
     ]);
     if (!apiEditorialPrivilegesDenied || !cronEditorialPrivilegesDenied) {
       throw new Error('Effective editorial privileges remain through a direct grant, PUBLIC, role membership or column grant');
+    }
+    const presets = await pool.query(`SELECT
+      has_table_privilege('portal_api','reminder_email_presets','INSERT') AS confirm,
+      NOT has_table_privilege('portal_api','reminder_email_presets','SELECT,UPDATE,DELETE') AS frozen,
+      has_table_privilege('portal_cron','reminder_email_presets','SELECT') AS consume,
+      NOT has_table_privilege('portal_cron','reminder_email_presets','INSERT,UPDATE,DELETE') AS readonly`);
+    if (!Object.values(presets.rows[0]).every(value => value === true)) {
+      throw new Error('Reminder email snapshot privileges are incomplete');
     }
     const ethics = await pool.query(`SELECT
       to_regclass('public.ethics_acceptances') IS NOT NULL AS present,

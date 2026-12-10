@@ -70,6 +70,31 @@ Evidências e limites da validação local: [cadastro com senha e aprovação](.
 
 ### Modo de envio único (OWN-249)
 
+**Modelos de e-mail (OWN-108).** Em rollout, aplique a migration aditiva
+`045_reminder_email_presets` e as permissões do provisionamento; atualize **todos**
+os workers antes de habilitar `ONE_TIME_EMAIL_PRESETS_ENABLED=true` na API.
+Essa flag não agenda nem envia: o envio único ainda exige a flag anterior.
+Clientes antigos omitem `template` e conservam o token, o hash da operação e o
+texto anteriores. Cliente novo com API antiga não oferece os modelos. Não
+habilite escrita nova enquanto um consumidor antigo puder processar a fila.
+
+Com modelos ativos, inclusive no modo explícito `plain`, o navegador cria a
+chave **antes** da prévia. A API deriva o ID final da chave e do gestor, sem
+gravar na prévia. Assunto/corpo, audiência, agendamento, modelo, prazo, destino e
+conteúdo renderizado participam da confirmação. A mesma transação grava o aviso
+e a linha opcional de `reminder_email_presets`; a FK acompanha a exclusão do aviso.
+O cron lê a versão congelada, monta um único MIME com alternativas texto/HTML
+e PNG relacionado por CID. O texto legado não ganha HTML. A prévia usa o mesmo
+renderizador: apenas a referência da imagem muda para a cópia do PNG no navegador.
+Sem HTML livre, fonte remota nem URL de botão informada pelo operador.
+
+**Reversão:** desative a flag dos modelos na API para voltar a criar em texto
+simples. O worker novo continua honrando snapshots confirmados, inclusive
+agendados. Antes de reverter o binário do cron, mantenha-o atualizado até
+concluir ou cancelar todos os modelos pendentes e reconciliar os em processamento.
+Se necessário pause o envio único pela flag anterior nos dois processos; não
+recrie pedidos, não apague o ledger e não remova a migration.
+
 Requer a migration `044_one_time_notifications`. A flag
 `ONE_TIME_NOTIFICATIONS_ENABLED=true` em **API e cron** habilita criação e consumo.
 O padrão é desligado; não alterar produção para validar. Para pausar, aplicar

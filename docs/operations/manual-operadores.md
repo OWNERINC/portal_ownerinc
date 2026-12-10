@@ -282,9 +282,23 @@ Abra **Enviar e-mail uma única vez**, informe assunto e mensagem, e escolha **A
 ou **Agendar**. A data e a hora são sempre de São Paulo, mesmo em outro fuso. “Agora”
 coloca o pedido na fila: a API não dispara o e-mail ao confirmar.
 
+Quando **Modelo de e-mail** estiver disponível, escolha:
+
+| Modelo | O que o destinatário recebe |
+| --- | --- |
+| Texto simples (padrão) | A mensagem anterior em texto, com link do aviso no Conecta. |
+| Comunicado interno | Aviso com o botão **Ler comunicado** para o detalhe no Conecta. |
+| Oportunidades | **Ver vagas abertas** leva à [página oficial de carreiras](https://ownerinc.vagas.solides.com.br/). |
+| Lembrete com prazo | Data e hora da **ação**, seguidas de **Ver aviso**. Não registra presença. |
+
+Edite assunto e mensagem como texto, sem HTML. No lembrete, informe o prazo em
+São Paulo, posterior ao envio. O prazo aparece no e-mail; **Quando enviar**
+controla a fila e não altera o prazo. Os botões têm destinos fixos.
+
 1. Busque pelo **nome da pessoa** ou **nome do cargo** e adicione os resultados.
    Refine o termo se necessário. Não há opção automática “Todos”.
-2. Clique em **Revisar envio**. Confira assunto, horário e lista nominal. A mesma
+2. Clique em **Revisar envio**. Confira assunto, corpo, botão/destino, prazo
+   (se houver), horário de envio e lista nominal antes de confirmar. A mesma
    pessoa selecionada diretamente e por cargo aparece uma vez. Lista vazia ou
    superior a 500 exige corrigir a seleção. Para mudar algo, volte à edição.
 3. Clique em **Confirmar e enfileirar**. Se a prévia mudar, revise novamente.
