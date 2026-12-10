@@ -1,0 +1,15 @@
+From: teste@example.invalid
+To: ana@example.invalid
+Subject: Aviso da equipe
+Message-ID: <e4540daa-4b5e-4df7-e17f-cdfa58cd48c2@example.invalid>
+Content-Transfer-Encoding: quoted-printable
+Date: Thu, 10 Dec 2026 13:03:20 +0000
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Informa=C3=A7=C3=B5es para a equipe de teste.
+Segunda linha: materiais & =
+orienta=C3=A7=C3=B5es.
+
+Ver no Conecta: http://127.0.0.1:8080/reminders.=
+html#reminder-d47c337c-0e54-4b98-8bbf-6a14e0b7b762

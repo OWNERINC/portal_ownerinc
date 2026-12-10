@@ -1,17 +1,60 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { randomUUID } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import test from 'node:test';
 import { createMountedHarness, drain } from '../helpers/maintained-page-harness.mjs';
 import { localSmtp } from '../helpers/smtp-capture.mjs';
 
 const require = createRequire(new URL('../../api/package.json', import.meta.url));
-const { draft } = require('./one-time-reminders');
+const { draft, resolvePreview } = require('./one-time-reminders');
 const job = '00000000-0000-4000-8000-000000000001';
 const body = { title: 'Exercício local', description: 'Mensagem fictícia.', when: 'now',
   user_uids: ['ana'], job_title_ids: [job] };
+
+test('rolling: confirmação emitida pela base 7edd1f88 continua válida sem modelo', async () => {
+  const data = draft({title:'Legado',when:'now',user_uids:['fixture'],job_title_ids:[]},false);
+  const db = {query:async()=>({rows:[{uid:'fixture',name:'Fixture',email:'fixture@example.invalid',job_title:null}]})};
+  assert.equal((await resolvePreview(db,'admin',data)).confirmation,
+    'e7df0b6e8b039fca6f5793647dd633a557f0436d9c89779f2e90fcb096f58b00');
+});
+
+test('modelos: chave antes da prévia, campos de texto, prazo e destinos fechados', () => {
+  const base = {...body,template:'announcement',request_key:randomUUID()};
+  for (const extra of [{template:'constructor'},{template:'newsletter'},{template:'deadline'},
+    {action_time:'2099-04-19T16:30'},{template:'deadline',action_time:'2099-02-30T16:30'},
+    {request_key:undefined},{title:'Assunto\r\nextra'},{description:'<b>Texto</b>'},
+    {description:'Abra javascript:invalido'},{description:'file:///teste'},
+    {description:'https://operador:segredo@example.invalid'},{description:'http://example.invalid'},
+    {destination:'https://example.invalid/'},{html:'Texto'}]) assert.throws(()=>draft({...base,...extra},false));
+  assert.equal(draft({...base,description:'Data: sexta-feira.\n2 < 3 & 4 > 1\nhttps://example.invalid/detalhes'},false).template,'announcement');
+});
+
+// Decode the leaf parts produced by the installed Nodemailer (no SMTP/provider mock).
+function mimePart(message, type) {
+  const leaf = message.split(/\r\n--[^\r\n]+/).find(p=>p.toLowerCase().includes(`content-type: ${type}`));
+  assert.ok(leaf, `missing ${type}`);
+  const split = leaf.indexOf('\r\n\r\n');
+  const headers = leaf.slice(0,split), data = leaf.slice(split+4);
+  if (/Content-Transfer-Encoding: base64/i.test(headers)) return Buffer.from(data,'base64');
+  return Buffer.from(data.replace(/=\r\n/g,'').replace(/=([\da-f]{2})/gi,(_,h)=>String.fromCharCode(parseInt(h,16))),'latin1');
+}
+const normalize = s => s.replace(/\r\n/g,'\n').trim();
+async function verifyMime(raw, p) {
+  assert.equal(normalize(mimePart(raw,'text/plain').toString()),normalize(p.content.text));
+  if (!p.content.html) return assert.doesNotMatch(raw,/text\/html|Content-ID:/i);
+  for (const value of ['multipart/alternative','multipart/related','Content-ID: <logo-conecta-v1@conecta>','Content-Disposition: inline']) {
+    assert.ok(raw.includes(value),value);
+  }
+  const png = await readFile('api/once-email/logo-conecta.png');
+  assert.deepEqual(mimePart(raw,'image/png'),png);
+  const html = normalize(mimePart(raw,'text/html').toString());
+  assert.equal(html,normalize(p.content.html.replace(`data:image/png;base64,${png.toString('base64')}`,'cid:logo-conecta-v1@conecta')));
+  assert.ok(html.includes(`href="${p.destination}"`));
+  assert.doesNotMatch(html,/Portal interno|Brasília|Confirmar presença/i);
+}
 
 test('draft: audiência explícita, horário civil válido, campos permitidos e confirmação obrigatória', () => {
   for (const input of [
@@ -70,10 +113,11 @@ test('SQL, rotas e worker com SMTP em loopback; sem conexão a SMTP/Firebase/DB 
     UPDATE users SET permissions='{"accountDisabled":true}' WHERE uid='dora';
     UPDATE users SET firebase_enable_pending=true WHERE uid='eva';
     INSERT INTO reminders(title,trigger_day) VALUES('Mensal',31);
-    ALTER TABLE reminders DROP CONSTRAINT reminders_schedule_check, DROP COLUMN scheduled_at,
+    ALTER TABLE reminders DROP COLUMN once_email_preset, DROP CONSTRAINT reminders_schedule_check, DROP COLUMN scheduled_at,
       DROP COLUMN once_state,DROP COLUMN request_hash,DROP COLUMN request_key,DROP COLUMN once_snapshot,
       ALTER COLUMN trigger_day SET NOT NULL;`);
   await db.exec(await readFile('api/db/migrations/044_one_time_notifications.sql', 'utf8'));
+  await db.exec(await readFile('api/db/migrations/045_reminder_email_presets.sql', 'utf8'));
   const pool = { query: (s,a) => db.query(s,a), connect: async () => ({ query: (s,a) => db.query(s,a), release() {} }) };
   const inject = (p, value) => { const id = require.resolve(p); require.cache[id] = { id, filename:id, loaded:true, exports:value }; };
   inject('./db', pool);
@@ -197,15 +241,73 @@ test('SQL, rotas e worker com SMTP em loopback; sem conexão a SMTP/Firebase/DB 
   await run(); await run();
   assert.equal(smtp.messages.length,5);
   assert.deepEqual(smtp.messages[4].envelope.to,['bia@example.invalid']);
+  const base = {...body,job_title_ids:[],user_uids:['ana'],request_key:randomUUID(),template:'announcement',
+    title:'Encontro & equipe',description:'Material local: 2 < 3.\nSegunda linha.\n\nFim.'};
+  await post('/once/preview',base).expect(409);
+  process.env.ONE_TIME_EMAIL_PRESETS_ENABLED='true';
+  t.after(()=>{delete process.env.ONE_TIME_EMAIL_PRESETS_ENABLED;});
+  await post('/once/preview',{...base,template:'deadline',action_time:'2020-01-01T12:00'}).expect(400);
+  await post('/once/preview',{...base,...future,template:'deadline',action_time:future.local_time}).expect(400);
+  for (const template of ['announcement','opportunities','deadline','plain']) {
+    const b = {...base,template,request_key:randomUUID(),...(template==='deadline' && {
+      when:'scheduled',local_time:future.local_time,action_time:'2099-04-19T16:30',
+    })};
+    const p = await preview(b), payload = {...b,confirmation:p.confirmation};
+    await post('/once',{...payload,description:'Outro corpo'}).expect(409);
+    if (template === 'announcement') await post('/once',{...payload,template:'opportunities'}).expect(409);
+    if (template === 'deadline') await post('/once',{...payload,action_time:'2099-04-20T13:30'}).expect(409);
+    const {body:{id}} = await post('/once',payload).expect(201);
+    const destination = template==='opportunities' ? 'https://ownerinc.vagas.solides.com.br/' : `http://127.0.0.1:8080/reminders.html#reminder-${id}`;
+    const {rows:[{once_email_preset}]} = await db.query('SELECT once_email_preset FROM reminders WHERE id=$1',[id]);
+    assert.deepEqual(once_email_preset,{version:1,model:template,action_time:b.action_time || null,destination});
+    if (template==='announcement') {
+      for (const invalid of [{}, {...once_email_preset,version:2}, {...once_email_preset,model:'deadline'}]) {
+        await assert.rejects(db.query('UPDATE reminders SET once_email_preset=$2 WHERE id=$1',[id,invalid]),{code:'23514'});
+      }
+      await assert.rejects(db.query('UPDATE reminders SET once_email_preset=$1 WHERE scheduled_at IS NULL',[once_email_preset]),{code:'23514'});
+    }
+    for (const [path,viewer] of [[`/${id}`,'ana'],[`/${id}`,'admin'],['','ana'],['?all=true','admin']]) {
+      const {body:response} = await http.get(`/r${path}`).set('test-user',viewer).expect(200);
+      const row = Array.isArray(response) ? response.find(r=>r.id===id) : response;
+      assert.ok(row && !('once_email_preset' in row) && !('once_snapshot' in row) && !('request_hash' in row));
+    }
+    assert.ok(p.content.text.includes(destination));
+    process.env.ONE_TIME_EMAIL_PRESETS_ENABLED='false';
+    assert.equal((await post('/once',payload).expect(200)).body.id,id);
+    await post('/once',{...payload,template:'plain',action_time:undefined,title:'Outro assunto'}).expect(409);
+    const before = smtp.messages.length;
+    // Once confirmed, the worker must not recalculate the destination from its environment.
+    process.env.PORTAL_PUBLIC_URL='https://outro.example.invalid';
+    if (template==='deadline') {
+      await run(); assert.equal(smtp.messages.length,before);
+      await db.query("UPDATE reminders SET scheduled_at=now()-INTERVAL '1 minute' WHERE id=$1",[id]);
+    }
+    await run(); await run();
+    assert.equal(smtp.messages.length,before+1);
+    await verifyMime(smtp.messages.at(-1).message,p);
+    process.env.PORTAL_PUBLIC_URL='http://127.0.0.1:8080';
+    process.env.ONE_TIME_EMAIL_PRESETS_ENABLED='true';
+  }
   if (process.env.ONCE_BROWSER_CHECK === 'true') {
     app.use('/api/reminders',router);
     app.get('/api/users/me',(_req,res)=>res.json({uid:'admin',name:'Gestora de teste',role:'admin',
       ethics_accepted:true,permissions:{manageReminders:true}}));
+    const nginx = await readFile('nginx/nginx.conf','utf8');
+    const policy = nginx.match(/add_header Content-Security-Policy "([^"]+)"/)[1];
+    app.use((_req,res,next)=>{ res.setHeader('Content-Security-Policy',policy); next(); });
     app.use(express.static(fileURLToPath(new URL('../../public/',import.meta.url))));
-    await (await import('../helpers/once-browser.mjs')).exerciseOnceBrowser(app);
+    const reviewed = await (await import('../helpers/once-browser.mjs')).exerciseOnceBrowser(app);
+    const before = smtp.messages.length;
     await run(); await run();
-    assert.equal(smtp.messages.length,6);
-    assert.deepEqual(smtp.messages[5].envelope.to,['ana@example.invalid']);
-    assert.match(smtp.messages[5].message,/Subject: Aviso do navegador/);
+    assert.equal(smtp.messages.length,before+3);
+    await db.query("UPDATE reminders SET scheduled_at=now()-INTERVAL '1 minute' WHERE title=$1 AND once_state='pending'",[reviewed.find(p=>p.model==='deadline').content.subject]);
+    await run(); await run();
+    assert.equal(smtp.messages.length,before+4);
+    for (const p of reviewed) {
+      const message = smtp.messages.slice(before).find(m=>m.message.includes(`Subject: ${p.content.subject}\r\n`));
+      assert.deepEqual(message.envelope.to,['ana@example.invalid']);
+      await verifyMime(message.message,p);
+      if (process.env.ONCE_VISUAL_OUTPUT) await writeFile(join(process.env.ONCE_VISUAL_OUTPUT,`${p.model}.eml`),message.message);
+    }
   }
 });

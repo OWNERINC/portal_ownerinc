@@ -61,8 +61,21 @@
         <form id="once-form" autocomplete="off">
           <fieldset id="once-fields">
             <legend>Conteúdo e destinatários</legend>
+            <div id="once-model-group" hidden>
+              <label for="once-model">Modelo de e-mail</label>
+              <select id="once-model" class="form-select">
+                <option value="plain">Texto simples</option>
+                <option value="announcement">Comunicado interno</option>
+                <option value="opportunities">Oportunidades</option>
+                <option value="deadline">Lembrete com prazo</option>
+              </select>
+            </div>
             <label for="once-title">Assunto</label><input id="once-title" class="form-input" maxlength="200" required>
             <label for="once-body">Mensagem</label><textarea id="once-body" class="form-textarea" maxlength="5000" rows="3"></textarea>
+            <div id="once-action-group" hidden><label for="once-action">Prazo da ação (data e hora em São Paulo)</label>
+              <input id="once-action" type="datetime-local" class="form-input" disabled>
+              <p class="form-help">Este prazo aparece na mensagem. Ele não agenda o envio.</p>
+            </div>
             <label for="once-when">Quando enviar</label>
             <select id="once-when" class="form-select"><option value="now">Agora (próximo ciclo de envio)</option><option value="scheduled">Agendar para uma data e hora</option></select>
             <div id="once-time-group" hidden><label for="once-time">Data e hora em São Paulo</label><input id="once-time" type="datetime-local" class="form-input"></div>
@@ -74,7 +87,12 @@
           </fieldset>
           <section id="once-review" hidden aria-labelledby="once-summary">
             <h2 id="once-summary" tabindex="-1">Confirmar envio</h2>
-            <p id="once-schedule"></p><ul id="once-recipients"></ul>
+            <p id="once-schedule"></p>
+            <h3>Conteúdo do e-mail</h3>
+            <iframe id="once-frame" title="Prévia do e-mail" sandbox referrerpolicy="no-referrer" hidden></iframe>
+            <p id="once-plain" hidden></p>
+            <p id="once-destination" hidden></p>
+            <h3>Quem vai receber</h3><ul id="once-recipients"></ul>
             <div class="once-actions">
               <button id="once-back" class="btn btn-ghost" type="button">Alterar seleção ou conteúdo</button>
               <button id="once-confirm" class="btn btn-primary" type="button">Confirmar e enfileirar</button>

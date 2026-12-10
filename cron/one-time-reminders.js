@@ -3,6 +3,7 @@ const { classifySmtpResult, classifySmtpError } = require('./mailTransport');
 const { reminderContentUrl } = require('./checkReminders');
 const { sendEmail } = require('./sendEmail');
 const pool = require('./db');
+const { renderEmail } = require('../api/once-email');
 
 // Independent of the daily schedule/retention locks. One session owns this
 // stream across the committed claim, SMTP call, and acknowledgement.
@@ -21,9 +22,10 @@ async function transaction(db, fn) {
 
 async function nextDecision(db) {
   return transaction(db, async () => {
-    const { rows: [r] } = await db.query(`SELECT id,title,description,scheduled_at,once_state
-      FROM reminders WHERE active AND once_state IN ('pending','processing') AND scheduled_at <= now()
-      ORDER BY scheduled_at,id LIMIT 1 FOR UPDATE`);
+    const { rows: [r] } = await db.query(`SELECT r.id,r.title,r.description,r.scheduled_at,r.once_state,r.once_email_preset AS preset
+      FROM reminders r
+      WHERE active AND once_state IN ('pending','processing') AND scheduled_at <= now()
+      ORDER BY scheduled_at,r.id LIMIT 1 FOR UPDATE OF r`);
     if (!r) return null;
     if (r.once_state === 'pending') {
       // Materialize once, under the same row lock as cancellation. Never
@@ -55,10 +57,11 @@ async function nextDecision(db) {
       return { status: 'skipped' };
     }
     await db.query(`UPDATE notifications_log SET status='sending',claimed_at=now(),attempt_count=1 WHERE id=$1`, [item.id]);
-    return { id: item.id, message: {
-      to: u.email, subject: r.title,
+    const content = r.preset ? renderEmail(r, r.preset) : {
+      subject: r.title,
       text: `${r.description || r.title}\n\nVer no Conecta: ${reminderContentUrl(r.id)}`,
-    } };
+    };
+    return { id: item.id, message: {to:u.email, ...content} };
   });
 }
 

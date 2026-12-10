@@ -127,6 +127,49 @@ async function expectCleanupRefusal(label, pattern, role) {
 async function legacyPreparation() {
   await client.query('DROP TABLE IF EXISTS public.firebase_cleanup_queue CASCADE; DROP TABLE IF EXISTS public.pending_registrations CASCADE');
 }
+
+// Start at the independently restored pre-042 snapshot. Build a real pre-045
+// archive with the published migrations, not by deleting fields from a 045 dump.
+async function rehearsePre045(migrations) {
+  for (const file of ['042_pages_reference_fidelity','043_knowledge_documents','044_one_time_notifications']) {
+    await client.query('BEGIN');
+    try {
+      await client.query(await readFile(new URL(`${file}.sql`, migrations), 'utf8'));
+      await client.query('INSERT INTO schema_migrations(version) VALUES($1)', [file]);
+      await client.query('COMMIT');
+    } catch (error) { await client.query('ROLLBACK'); throw error; }
+  }
+  const monthly = randomUUID(), once = randomUUID(), preset = randomUUID();
+  await client.query("INSERT INTO reminders(id,title,trigger_day) VALUES($1,'Mensal sintético',5)", [monthly]);
+  const onceColumns = 'id,title,scheduled_at,once_state,once_snapshot,target_users,request_key,request_hash';
+  const onceValues = "$1,'Aviso sintético',now(),'pending',$2,$3,gen_random_uuid(),$4";
+  const args = [once,{[uid]:{mailbox:createHash('sha256').update(`${uid}@example.test`).digest('hex'),job:null}},JSON.stringify([uid]),'a'.repeat(64)];
+  await client.query(`INSERT INTO reminders(${onceColumns}) VALUES(${onceValues})`,args);
+  const allReminders = async () => (await client.query('SELECT * FROM reminders ORDER BY id')).rows;
+  const rows = await allReminders(), versions = await ledger(), before = await dump('before-email-presets');
+  assert.ok(rows.length >= 2 && rows.every(row=>!Object.hasOwn(row,'once_email_preset')));
+  assert.equal(await classifyDump(before), 'present');
+  const executions = cleanupExecutions;
+  await legacyPreparation(); await restore(before);
+  const reference = await schemaSnapshot();
+  await migrate();
+  await verifyMigrations();
+  await client.query(`INSERT INTO reminders(${onceColumns},once_email_preset) VALUES(${onceValues},$5)`,
+    [preset,...args.slice(1),{version:1,model:'opportunities',action_time:null,destination:'https://ownerinc.vagas.solides.com.br/'}]);
+  assert.equal((await client.query('SELECT once_email_preset->>\'model\' AS model FROM reminders WHERE id=$1',[preset])).rows[0].model,'opportunities');
+  await legacyPreparation(); await restore(before);
+  assert.equal(cleanupExecutions,executions,'no new recovery cleanup for email presets');
+  assert.deepEqual(await schemaSnapshot(),reference,'pre-045 exact independently restored schema');
+  assert.deepEqual(await ledger(),versions,'pre-045 exact ledger and timestamps');
+  assert.deepEqual(await allReminders(),rows,'pre-045 exact data, including prior confirmed audience; later preset absent');
+  await assert.rejects(verifyMigrations(), /Unexpected migration ledger/);
+  await migrate();
+  await verifyMigrations();
+  assert.deepEqual(await allReminders(),rows.map(row=>({...row,once_email_preset:null})),
+    're-upgrade keeps all restored values and adds only the nullable preset');
+  await client.query('DELETE FROM reminders WHERE id=ANY($1::uuid[])',[[monthly,once]]);
+  console.log('Recovery rehearsal: pre-045 native dump, restore over populated 045, exact schema/ledger/data and re-upgrade PASS.');
+}
 try {
   client = await pool.connect();
   await assertApprovedMigrationCluster(client);
@@ -214,6 +257,8 @@ try {
   await assert.rejects(verifyMigrations(), /Unexpected migration ledger/, 'pre-042 restore stays unready until migrations are reapplied');
   await migrate(); await verifyMigrations();
   assert.deepEqual((await client.query('SELECT id,page_id,schema_version,title,document::text,created_by,created_at FROM page_revisions WHERE id=$1', [pre042Revision])).rows, pre042Rows, '042 re-upgrade preserves the restored snapshot');
+  await legacyPreparation(); await restore(beforeReferenceFidelity);
+  await rehearsePre045(migrations);
   // Remove only this rehearsal's synthetic rows before exercising empty-Pages
   // recovery. Never adapt or relax the receiver's nonempty-table refusal.
   await client.query('UPDATE pages SET draft_revision_id=NULL WHERE id=$1', [pre042Page]);

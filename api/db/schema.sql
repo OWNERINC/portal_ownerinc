@@ -217,8 +217,20 @@ CREATE TABLE IF NOT EXISTS reminders (
   created_by    TEXT        REFERENCES users(uid) ON DELETE SET NULL,
   updated_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  once_email_preset JSONB,
   CONSTRAINT reminders_content_lengths CHECK (
     char_length(title) <= 200 AND char_length(description) <= 5000
+  ),
+  CONSTRAINT reminders_email_preset_check CHECK (
+    once_email_preset IS NULL OR (scheduled_at IS NOT NULL
+      AND jsonb_typeof(once_email_preset) = 'object'
+      AND once_email_preset->'version' = '1'::jsonb
+      AND once_email_preset->>'model' IN ('plain','announcement','opportunities','deadline')
+      AND jsonb_typeof(once_email_preset->'destination') = 'string'
+      AND CASE WHEN once_email_preset->>'model' = 'deadline'
+        THEN jsonb_typeof(once_email_preset->'action_time') = 'string'
+          AND length(once_email_preset->>'action_time') = 16
+        ELSE once_email_preset->'action_time' = 'null'::jsonb END) IS TRUE
   ),
   CONSTRAINT reminders_schedule_check CHECK (
     (scheduled_at IS NULL AND trigger_day IS NOT NULL AND once_state IS NULL

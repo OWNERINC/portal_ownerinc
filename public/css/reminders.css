@@ -7,6 +7,10 @@
 .once-panel label, .once-panel strong { margin-top: 8px; }
 .once-search, .once-items, .once-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .once-actions { margin-top: 16px; }
+#once-frame { display:block; width:100%; max-width:600px; height:min(70vh, 46rem); border:1px solid var(--border); }
+#once-plain { white-space:pre-wrap; overflow-wrap:anywhere; }
+#once-destination { overflow-wrap:anywhere; font-size:.875rem; }
+#once-summary { scroll-margin-top:6rem; }
 .once-search input { flex: 1 1 12rem; min-width: 0; }
 .once-panel button { min-height: 44px; white-space: normal; overflow-wrap: anywhere; }
 .once-panel fieldset > button { justify-self: start; margin-top: 12px; }

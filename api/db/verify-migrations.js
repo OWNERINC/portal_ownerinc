@@ -42,6 +42,7 @@ const expectedVersions = [
   '042_pages_reference_fidelity',
   '043_knowledge_documents',
   '044_one_time_notifications',
+  '045_reminder_email_presets',
 ];
 
 const historicalVersions = Object.freeze([
@@ -279,7 +280,8 @@ async function verifyMigrations() {
           AND NOT has_table_privilege('portal_cron', 'public.users', 'INSERT')
           AND NOT has_table_privilege('portal_cron', 'public.users', 'DELETE')) AS cron_users_lock_privileges,
         (has_table_privilege('portal_cron', 'public.reminders', 'SELECT')
-          AND has_table_privilege('portal_cron', 'public.reminders', 'UPDATE')
+          AND has_column_privilege('portal_cron', 'public.reminders', 'once_state', 'UPDATE')
+          AND has_column_privilege('portal_cron', 'public.reminders', 'updated_at', 'UPDATE')
           AND NOT has_table_privilege('portal_cron', 'public.reminders', 'INSERT')
           AND NOT has_table_privilege('portal_cron', 'public.reminders', 'DELETE')) AS cron_reminders_lock_privileges,
          (NOT has_table_privilege('portal_cron', 'public.pending_registrations', 'SELECT')
@@ -395,6 +397,19 @@ async function verifyMigrations() {
     ]);
     if (!apiEditorialPrivilegesDenied || !cronEditorialPrivilegesDenied) {
       throw new Error('Effective editorial privileges remain through a direct grant, PUBLIC, role membership or column grant');
+    }
+    const presets = await pool.query(`SELECT
+      to_regclass('public.reminder_email_presets') IS NULL AS no_companion_table,
+      EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='reminders'
+        AND column_name='once_email_preset' AND data_type='jsonb' AND is_nullable='YES' AND column_default IS NULL) AS shape,
+      EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.reminders'::regclass
+        AND conname='reminders_email_preset_check' AND contype='c' AND convalidated) AS checked,
+      has_column_privilege('portal_api','public.reminders','once_email_preset','INSERT') AS confirm,
+      NOT has_column_privilege('portal_api','public.reminders','once_email_preset','UPDATE') AS frozen,
+      has_column_privilege('portal_cron','public.reminders','once_email_preset','SELECT') AS consume,
+      NOT has_column_privilege('portal_cron','public.reminders','once_email_preset','INSERT,UPDATE') AS readonly`);
+    if (!Object.values(presets.rows[0]).every(value => value === true)) {
+      throw new Error('Reminder email snapshot schema or runtime privileges are incompatible');
     }
     const ethics = await pool.query(`SELECT
       to_regclass('public.ethics_acceptances') IS NOT NULL AS present,

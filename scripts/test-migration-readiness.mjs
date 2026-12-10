@@ -51,6 +51,7 @@ const nonEditorialMigrations = [
   '042_pages_reference_fidelity',
   '043_knowledge_documents',
   '044_one_time_notifications',
+  '045_reminder_email_presets',
 ];
 const omittedEditorialVersions = [
   '015_cms_editor',

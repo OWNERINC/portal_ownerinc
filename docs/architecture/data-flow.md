@@ -70,6 +70,37 @@ Evidências e limites da validação local: [cadastro com senha e aprovação](.
 
 ### Modo de envio único (OWN-249)
 
+**Modelos de e-mail (OWN-108).** Em rollout, aplique a migration aditiva
+`045_reminder_email_presets` e as permissões do provisionamento; atualize **todas**
+as instâncias da API e do worker antes de habilitar `ONE_TIME_EMAIL_PRESETS_ENABLED=true`.
+Essa flag não agenda nem envia: o envio único ainda exige a flag anterior.
+Clientes antigos omitem `template` e conservam o token, o hash da operação e o
+texto anteriores. Cliente novo com API antiga não oferece os modelos. Não
+habilite escrita nova enquanto um consumidor antigo puder processar a fila.
+
+Com modelos ativos, inclusive no modo explícito `plain`, o navegador cria a
+chave **antes** da prévia. A API deriva o ID final da chave e do gestor, sem
+gravar na prévia. Assunto/corpo, audiência, agendamento, modelo, prazo, destino e
+conteúdo renderizado participam da confirmação. O mesmo `INSERT` grava o aviso
+e a coluna opcional `reminders.once_email_preset` (JSONB v1, `NULL` no legado).
+Os papéis de runtime não podem atualizar essa coluna. A API usa uma lista
+explícita de campos públicos tanto em consultas/`RETURNING` como na resposta,
+inclusive para o gestor. O restore de um dump anterior substitui `reminders`
+sem dependência externa ou limpeza especial; reaplicar a migration não faz backfill.
+O cron lê a versão congelada, monta um único MIME com alternativas texto/HTML
+e PNG relacionado por CID. O texto legado não ganha HTML. A prévia usa o mesmo
+renderizador: apenas a referência da imagem muda para a cópia do PNG no navegador.
+Sem HTML livre, fonte remota nem URL de botão informada pelo operador.
+
+**Reversão:** desative a flag dos modelos na API para voltar a criar em texto
+simples. O worker novo continua honrando snapshots confirmados, inclusive
+agendados. Antes de reverter o binário do cron, mantenha-o atualizado até
+concluir ou cancelar todos os modelos pendentes e reconciliar os em processamento.
+Se necessário pause o envio único pela flag anterior nos dois processos. Não
+reinstale a API antiga que serializava `SELECT *` sobre a base com snapshots
+(inclusive históricos); mantenha a API com projeção fechada para operar em texto.
+Não recrie pedidos, não apague o ledger e não remova a migration.
+
 Requer a migration `044_one_time_notifications`. A flag
 `ONE_TIME_NOTIFICATIONS_ENABLED=true` em **API e cron** habilita criação e consumo.
 O padrão é desligado; não alterar produção para validar. Para pausar, aplicar

@@ -4,6 +4,8 @@ import test from 'node:test';
 
 const require = createRequire(new URL('../../api/package.json', import.meta.url));
 const calls = [];
+// Database double deliberately returns private fields even when the SQL projection is closed.
+const privateFields = {once_email_preset:{model:'deadline'},once_snapshot:{},request_key:'private',request_hash:'private'};
 let solidesLink = null;
 let solidesPayload = null;
 const contentRows = { academy: [], benefits: [], knowledge: [], reminders: [] };
@@ -53,11 +55,11 @@ const pool = {
     if (/INSERT INTO reminders/.test(sql)) return { rows: [{
       id: '00000000-0000-4000-8000-000000000003', title: params[0], description: params[1],
       trigger_day: params[2], target_users: JSON.parse(params[3]), channel: params[4],
-      active: params[5], created_by: params[6],
+      active: params[5], created_by: params[6], ...privateFields,
     }] };
     if (/UPDATE reminders/.test(sql)) return { rows: [{
       id: params[0], title: params[1], description: params[2], trigger_day: params[3],
-      target_users: JSON.parse(params[4]), channel: params[5], active: params[6],
+      target_users: JSON.parse(params[4]), channel: params[5], active: params[6], ...privateFields,
     }] };
     const tableNames = { academy: 'academy', benefits: 'benefits', knowledge: 'knowledge_base', reminders: 'reminders' };
     const table = Object.entries(tableNames).find(([, tableName]) => new RegExp(`FROM ${tableName}\\b`).test(sql))?.[0];
@@ -186,8 +188,8 @@ test('reminder lists and upcoming expose UUID links consistently, with paginatio
     timeZone: 'America/Sao_Paulo', day: 'numeric', month: 'numeric', year: 'numeric',
   }).formatToParts(new Date()).find(part => part.type === 'day').value);
   contentRows.reminders.push(
-    { id: firstId, title: 'Primeiro', description: '', active: true, target_users: 'all', trigger_day: today },
-    { id: secondId, title: 'Segundo', description: '', active: true, target_users: 'all', trigger_day: today },
+    { id: firstId, title: 'Primeiro', description: '', active: true, target_users: 'all', trigger_day: today, ...privateFields },
+    { id: secondId, title: 'Segundo', description: '', active: true, target_users: 'all', trigger_day: today, ...privateFields },
   );
 
   const viewer = await request(app).get('/api/reminders?limit=1&offset=1');
@@ -220,6 +222,9 @@ test('reminder lists and upcoming expose UUID links consistently, with paginatio
   });
   assert.equal(updated.status, 200);
   assert.equal(updated.body.content_url, `/reminders.html#reminder-${created.body.id}`);
+  for (const row of [...viewer.body,...manager.body,...upcoming.body,created.body,updated.body]) {
+    assert.ok(Object.keys(privateFields).every(key=>!Object.hasOwn(row,key)));
+  }
 });
 
 test('reminder details are authenticated, scoped, active, and linkable', async () => {
@@ -237,7 +242,7 @@ test('reminder details are authenticated, scoped, active, and linkable', async (
   assert.equal(response.status, 200);
   assert.equal(response.body.id, id);
   assert.equal(response.body.content_url, `/reminders.html#reminder-${id}`);
-  const read = calls.find(({ sql }) => /SELECT \* FROM reminders/.test(sql));
+  const read = calls.find(({ sql }) => /SELECT id, title, description,[^*]+ FROM reminders/.test(sql));
   assert.ok(read);
   assert.match(read.sql, /id = \$1 AND active = TRUE/);
   assert.doesNotMatch(read.sql, /cms_documents|cms_revisions|cms_assets/);

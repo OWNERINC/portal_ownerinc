@@ -63,6 +63,7 @@ const expectedVersions = [
   '042_pages_reference_fidelity',
   '043_knowledge_documents',
   '044_one_time_notifications',
+  '045_reminder_email_presets',
 ];
 
 const pool = new Pool({ connectionString: process.env.MIGRATION_DATABASE_URL });
@@ -129,6 +130,7 @@ try {
   await verifyMigrations();
   await testPagesAliasConcurrency();
   await testOnceConcurrency(pool);
+  await testOnceConcurrency(pool,'announcement');
   if (legacyCourseId) {
     const legacy = await client.query(`SELECT title, url, active, delivery_mode, audience, learning_group,
       icon_key, instructor_name, updated_at IS NOT NULL AS has_updated_at FROM academy WHERE id = $1`, [legacyCourseId]);
@@ -685,7 +687,9 @@ try {
          AND NOT has_table_privilege('portal_cron', 'public.users', 'INSERT')
          AND NOT has_table_privilege('portal_cron', 'public.users', 'DELETE')) AS cron_users_lock,
        (has_table_privilege('portal_cron', 'public.reminders', 'SELECT')
-         AND has_table_privilege('portal_cron', 'public.reminders', 'UPDATE')
+         AND has_column_privilege('portal_cron', 'public.reminders', 'once_state', 'UPDATE')
+         AND has_column_privilege('portal_cron', 'public.reminders', 'updated_at', 'UPDATE')
+         AND NOT has_column_privilege('portal_cron', 'public.reminders', 'once_email_preset', 'UPDATE')
          AND NOT has_table_privilege('portal_cron', 'public.reminders', 'INSERT')
          AND NOT has_table_privilege('portal_cron', 'public.reminders', 'DELETE')) AS cron_reminders_lock,
       (has_table_privilege('portal_api', 'public.autocard_cards', 'SELECT')

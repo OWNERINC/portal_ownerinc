@@ -10,7 +10,10 @@ test('public pages and notification UI modules use Notificações without renami
   ];
   for (const path of paths) {
     const source = await readFile(path, 'utf8');
-    assert.doesNotMatch(source, /lembretes?/i, `${path}: old user-facing name`);
+    // A template name, not the name of the Notificações area.
+    const ui = path === 'public/reminders.html'
+      ? source.replace('<option value="deadline">Lembrete com prazo</option>', '') : source;
+    assert.doesNotMatch(ui, /lembretes?/i, `${path}: old user-facing name`);
     if (path.endsWith('.html') && source.includes('class="sidebar-nav"')) {
       assert.match(source, /href="\.\/reminders\.html"[^>]*title="Notificações"/);
       assert.match(source, /<span>Notificações<\/span>/);

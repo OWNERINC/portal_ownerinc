@@ -122,7 +122,8 @@ test('cron grants row-lock privileges only for user and reminder rechecks', asyn
     read('api/db/provision.js'),
     read('api/db/verify-migrations.js'),
   ]);
-  assert.match(provision, /GRANT SELECT, UPDATE ON users, reminders TO portal_cron/);
+  assert.match(provision, /GRANT SELECT, UPDATE ON users TO portal_cron/);
+  assert.match(provision, /GRANT SELECT, UPDATE \(once_state, updated_at\) ON reminders TO portal_cron/);
   assert.match(verification, /NOT has_table_privilege\('portal_cron', 'public\.users', 'INSERT'\)/);
   assert.match(verification, /NOT has_table_privilege\('portal_cron', 'public\.reminders', 'DELETE'\)/);
   assert.match(verification, /AS cron_users_lock_privileges/);

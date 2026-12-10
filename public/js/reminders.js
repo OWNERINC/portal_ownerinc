@@ -499,10 +499,39 @@ if (canManage) setupOneTime();
 function setupOneTime() {
   const node = key => document.getElementById(`once-${key}`);
   if (!node('panel')) return;
+  let presets = false, previewUrl;
+  const releasePreview = () => {
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    previewUrl = null;
+  };
+  pageScope.cleanup(releasePreview);
   fetchAPI('/api/reminders/once/status').then(status => {
-    if (pageScope.active && status?.enabled === true) node('panel').hidden = false;
+    if (pageScope.active && status?.enabled === true) {
+      presets = status.presets === true && !!node('model-group');
+      if (presets) node('model-group').hidden = false;
+      node('panel').hidden = false;
+    }
   }).catch(() => { /* Fail closed; the monthly form remains independent. */ });
   const selected = new Map();
+  const defaults = {
+    plain:['',''],
+    announcement:['Guia de integração','O guia reúne os primeiros passos para quem está chegando: onde encontrar os materiais de trabalho e com quem falar quando surgir uma dúvida.'],
+    opportunities:['Vagas na Ownerinc','Quer conhecer as oportunidades abertas? Veja os requisitos e as atividades de cada vaga na nossa página de carreiras.'],
+    deadline:['Atenção ao prazo','Consulte o aviso e veja o que precisa ser feito antes do prazo.'],
+  };
+  let previousModel = 'plain';
+  const syncModel = () => {
+    if (!presets) return;
+    const model = node('model').value;
+    ['title','body'].forEach((key,i) => {
+      if (!node(key).value || node(key).value === defaults[previousModel][i]) node(key).value = defaults[model][i];
+    });
+    previousModel = model;
+    node('action-group').hidden = model !== 'deadline';
+    node('action').disabled = model !== 'deadline';
+    node('action').required = model === 'deadline';
+  };
+  if (node('model')) pageScope.listen(node('model'), 'change', syncModel);
   let review = null, seq = 0;
   const notice = text => { if (pageScope.active) node('status').textContent = text; };
   const label = obj => obj.uid ? `${obj.name || 'Sem nome'} · ${obj.email}` : `Cargo: ${obj.name}`;
@@ -542,9 +571,12 @@ function setupOneTime() {
   pageScope.listen(node('when'), 'change', syncTime);
   pageScope.listen(node('form'), 'submit', async e => {
     e.preventDefault();
-    if (review || pageScope.busy || !selected.size || !node('form').reportValidity()) return;
+    if (review || node('fields').disabled || pageScope.busy || !selected.size || !node('form').reportValidity()) return;
     const choices = [...selected.values()];
+    const request_key = crypto.randomUUID();
     const body = { title: node('title').value.trim(), description: node('body').value.trim(),
+      ...(presets && {template:node('model').value, request_key}),
+      ...(presets && node('model').value === 'deadline' && {action_time:node('action').value}),
       when: node('when').value, ...(node('when').value === 'scheduled' ? { local_time: node('time').value } : {}),
       user_uids: choices.filter(v => v.uid).map(v => v.uid), job_title_ids: choices.filter(v => !v.uid).map(v => v.id) };
     node('fields').disabled = true; ++seq;
@@ -552,15 +584,31 @@ function setupOneTime() {
     try {
       const data = await post('/preview', body);
       if (!pageScope.active) return;
-      review = { ...body, confirmation: data.confirmation, request_key: crypto.randomUUID() };
+      if (presets && (!data.content?.text || (body.template !== 'plain' && !data.content?.html))) {
+        throw new Error('Não foi possível carregar o conteúdo para revisão.');
+      }
+      if (node('plain')) {
+        node('plain').textContent = data.content?.text || `${body.description || body.title}\n\nO e-mail incluirá o link do aviso no Conecta.`;
+        node('plain').hidden = !!data.content?.html;
+        node('destination').hidden = !data.destination;
+        node('destination').textContent = data.destination ? `Destino do botão: ${data.destination}` : '';
+        node('frame').hidden = !data.content?.html;
+        if (data.content?.html) {
+          releasePreview();
+          previewUrl = URL.createObjectURL(new Blob([data.content.html], {type:'text/html;charset=utf-8'}));
+          node('frame').src = previewUrl;
+        }
+      }
+      review = { ...body, confirmation: data.confirmation, request_key };
       const count = data.recipients.length;
       node('schedule').textContent = `${body.title} · ${data.scheduled_at ? formatTimestamp(data.scheduled_at) + ' (São Paulo)' : 'Agora, no próximo ciclo'} · ${count} ${count === 1 ? 'destinatário' : 'destinatários'}`;
       clear(node('recipients')).append(...data.recipients.map(v => element('li', { text: label(v) })));
       node('review').hidden = false; node('summary').focus();
-      notice('Confira a lista antes de confirmar. Nenhum e-mail foi enfileirado.');
+      notice('Confira a mensagem e os destinatários. Nenhum e-mail foi enfileirado.');
     } catch (e) { if (pageScope.active) node('fields').disabled = false; notice(e.message); }
   });
   const edit = () => {
+    node('frame')?.removeAttribute('src'); releasePreview();
     review = null; node('review').hidden = true; node('fields').disabled = false;
     node('back').disabled = false; node('confirm').disabled = false;
     clear(node('recipients')); notice(''); node('title').focus();
@@ -581,7 +629,7 @@ function setupOneTime() {
       return;
     }
     if (!pageScope.active) return;
-    edit(); selected.clear(); renderSelection(); node('form').reset(); syncTime(); clear(node('options'));
+    edit(); selected.clear(); renderSelection(); node('form').reset(); syncTime(); syncModel(); clear(node('options'));
     notice('Envio enfileirado. Consulte o status na lista abaixo.');
     await loadReminders(true);
   });
