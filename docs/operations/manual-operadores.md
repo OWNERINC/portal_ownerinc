@@ -317,7 +317,7 @@ transporte antes de considerar um novo pedido; não existe reenvio automático.
 
 ### Criar um lembrete
 
-1. Clique em **Nova notificação**.
+1. Clique em **Criar notificação mensal**. Use **Enviar e-mail uma única vez** para um aviso que não deve se repetir.
 2. Preencha **Título**, **Descrição** e **Dia do mês (1–31)**.
 3. Em **Destinatários**, escolha **Todos**, **Apenas PJ**, **Apenas CLT** ou **Usuários específicos**.
 4. Para usuários específicos, preencha **UIDs dos usuários**, um identificador por linha. Use os UIDs fornecidos pelo responsável técnico; nomes e e-mails não substituem esses valores.
@@ -334,7 +334,9 @@ transporte antes de considerar um novo pedido; não existe reenvio automático.
 
 ### Consultar os envios
 
-Na seção **Entregas recentes**, filtre por status, canal, ID da notificação, UID ou período. Clique em **Filtrar**. Veja destinatário, motivo e tentativas; use **Limpar** para retirar os filtros. Essa seção acompanha notificações, não convites de usuários.
+Na lista, clique no título para ler e use **Voltar à lista** para retornar. Uma mensal inativa ainda pode ser editada por quem gerencia, mas não oferece leitura do conteúdo publicado. Em telas estreitas, título, situação e ações ficam juntos. **Cancelar envio** se aplica a um envio único ainda na fila. **Excluir** interrompe os próximos envios daquela mensal; confira o título na confirmação.
+
+Na seção **Entregas recentes**, filtre por status, canal, ID da notificação, UID ou período. Clique em **Filtrar**. Veja destinatário, motivo e tentativas; use **Limpar** para retirar os filtros. “Processado” descreve o processamento do aviso, não o resultado individual. “Enviado” no histórico não comprova recebimento nem leitura. Essa seção acompanha notificações, não convites de usuários.
 
 | Status | Como interpretar |
 | --- | --- |

@@ -228,7 +228,7 @@ for (const staleOutcome of ['success', 'failure']) {
     await drain();
     assert.deepEqual({ text: health(h).textContent, title: health(h).title }, current);
     assert.equal(health(h).className, 'badge badge-red');
-    assert.match(current.text, /Cron ativo.*2 falha\(s\) de entrega/);
+    assert.match(current.text, /Cron ativo.*2 falhas de entrega/);
     assert.equal(h.node('cron-health-actions').children.length, 0);
   });
 }

@@ -87,7 +87,6 @@ ${navItem('profile.html', 'Meu Perfil', 'user', 'nav-account', current === 'prof
 function topbar(current, title) {
   const actions = {
     knowledge: '<button id="btn-new" class="btn btn-primary" type="button" style="display:none">Novo artigo</button>',
-    reminders: '<button id="btn-new-reminder" class="btn btn-primary" type="button" style="display:none">Nova notificação</button>',
   }[current];
   const account = '<a class="topbar-account" href="./profile.html"><i data-lucide="user"></i><span>Meu perfil</span></a>';
   const action = `<div class="topbar-actions">${actions || ''}${account}</div>`;

@@ -49,12 +49,13 @@
   </aside>
   <div class="main-content">
     <!-- generated:portal-topbar -->
-    <header class="topbar"><a class="topbar-brand" href="./dashboard.html" aria-label="Conecta Ownerinc — início"><img src="./assets/conecta/symbol.svg" alt="" width="32" height="18"></a><span class="topbar-title">Notificações</span><div class="topbar-actions"><button id="btn-new-reminder" class="btn btn-primary" type="button" style="display:none">Nova notificação</button><a class="topbar-account" href="./profile.html"><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#user"></use></svg><span>Meu perfil</span></a></div></header>
+    <header class="topbar"><a class="topbar-brand" href="./dashboard.html" aria-label="Conecta Ownerinc — início"><img src="./assets/conecta/symbol.svg" alt="" width="32" height="18"></a><span class="topbar-title">Notificações</span><div class="topbar-actions"><a class="topbar-account" href="./profile.html"><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#user"></use></svg><span>Meu perfil</span></a></div></header>
     <!-- /generated:portal-topbar -->
     <main class="page-body reminders-page" id="main-content" tabindex="-1" data-route-pending>
       <div class="page-header reminders-header">
-        <h1>Notificações</h1>
-        <p>Datas importantes e avisos para o seu dia.</p>
+        <div><h1>Notificações</h1>
+          <p>Consulte os avisos e as datas de envio.</p></div>
+        <button id="btn-new-reminder" class="btn btn-primary" type="button" style="display:none">Criar notificação mensal</button>
       </div>
       <details id="once-panel" class="once-panel" hidden>
         <summary>Enviar e-mail uma única vez</summary>
@@ -101,17 +102,18 @@
           <p id="once-status" role="status" aria-live="polite"></p>
         </form>
       </details>
-      <div id="reminders-table-state" class="empty-state reminders-table-state" role="status" hidden></div>
+      <div id="once-unavailable" class="once-panel" hidden><p role="status">Não foi possível verificar a disponibilidade do envio único.</p><button type="button" id="once-status-retry" class="btn btn-ghost">Tentar novamente</button></div>
+      <div id="reminders-table-state" class="empty-state reminders-table-state" role="status" tabindex="-1" hidden></div>
       <div id="reminders-table-wrapper" class="table-wrapper reminders-table-wrapper" role="region" aria-label="Notificações e seus destinatários" tabindex="0">
-        <table>
+        <table role="table">
           <caption>Notificações e seus destinatários</caption>
-          <thead>
-            <tr>
+          <thead role="rowgroup">
+            <tr role="row">
               <th scope="col">Título</th><th scope="col">Agendamento</th><th scope="col">Destinatários</th>
-              <th scope="col">Canal</th><th scope="col">Status</th><th scope="col" id="th-actions"></th>
+              <th scope="col">Canal</th><th scope="col">Situação do aviso</th><th scope="col" id="th-actions" hidden>Ações</th>
             </tr>
           </thead>
-          <tbody id="reminders-tbody">
+          <tbody id="reminders-tbody" role="rowgroup">
              <tr><td colspan="6" class="empty-state">Carregando…</td></tr>
           </tbody>
         </table>
@@ -121,11 +123,13 @@
         <h2 id="reminder-detail-title">Detalhe da notificação</h2>
         <p id="reminder-detail-meta" class="table-detail"></p>
         <div id="reminder-detail-content" class="article-content"></div>
+        <button type="button" id="detail-back" class="btn btn-ghost">Voltar à lista</button>
       </section>
       <section id="delivery-manager" class="reminder-deliveries" hidden aria-labelledby="deliveries-title">
         <div class="section-header">
           <div>
             <h2 id="deliveries-title">Entregas recentes</h2>
+            <p class="table-detail">O histórico mostra cada tentativa de envio. “Enviado” não confirma recebimento ou leitura.</p>
           </div>
           <div>
             <p id="cron-health" class="badge badge-gray" role="status">Consultando saúde do cron…</p>
@@ -167,10 +171,10 @@
           <button id="delivery-clear" class="btn btn-ghost" type="button">Limpar</button>
         </form>
         <div class="table-wrapper" role="region" aria-label="Histórico das últimas entregas" tabindex="0">
-          <table>
+          <table role="table">
             <caption>Histórico compacto das últimas entregas</caption>
-            <thead><tr><th scope="col">Data</th><th scope="col">Notificação</th><th scope="col">Destinatário</th><th scope="col">Canal</th><th scope="col">Status</th><th scope="col">Motivo</th><th scope="col">Tentativas</th></tr></thead>
-            <tbody id="deliveries-tbody"><tr><td colspan="7" class="empty-state">Carregando…</td></tr></tbody>
+            <thead role="rowgroup"><tr role="row"><th scope="col">Data</th><th scope="col">Notificação</th><th scope="col">Destinatário</th><th scope="col">Canal</th><th scope="col">Resultado</th><th scope="col">Motivo</th><th scope="col">Tentativas</th></tr></thead>
+            <tbody id="deliveries-tbody" role="rowgroup"><tr><td colspan="7" class="empty-state">Carregando…</td></tr></tbody>
           </table>
         </div>
         <div id="deliveries-pagination" class="pagination" role="navigation" aria-label="Paginação do histórico de entregas"></div>
@@ -183,16 +187,16 @@
 <div id="modal-reminder" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-reminder-title">
   <form class="modal" id="reminder-form" autocomplete="off">
     <div class="modal-header">
-      <span class="modal-title" id="modal-reminder-title">Nova notificação</span>
+      <span class="modal-title" id="modal-reminder-title">Criar notificação mensal</span>
       <button class="modal-close" id="modal-reminder-close" type="button" aria-label="Fechar">×</button>
     </div>
     <div class="form-group">
       <label class="form-label" for="r-title">Título</label>
-      <input class="form-input" id="r-title" name="title" type="text" required placeholder="Ex.: Revisar política interna…" autocomplete="off">
+      <input class="form-input" id="r-title" name="title" type="text" required maxlength="200" placeholder="Ex.: Revisar política interna…" autocomplete="off">
     </div>
     <div class="form-group">
       <label class="form-label" for="r-desc">Descrição</label>
-      <input class="form-input" id="r-desc" name="description" type="text" placeholder="Detalhe da notificação…" autocomplete="off">
+      <input class="form-input" id="r-desc" name="description" type="text" maxlength="5000" placeholder="Detalhe da notificação…" autocomplete="off">
     </div>
     <div class="form-group">
       <label class="form-label" for="r-day">Dia do mês (1–31)</label>
@@ -222,6 +226,7 @@
       <input type="checkbox" id="r-active" name="active" checked>
       <label class="form-label" for="r-active" style="margin:0">Ativo</label>
     </div>
+    <p id="monthly-error" class="error-msg" role="alert" tabindex="-1" hidden></p>
     <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:8px">
       <button class="btn btn-ghost" type="button" id="modal-reminder-cancel">Cancelar</button>
       <button class="btn btn-primary" type="submit" id="modal-reminder-save">Salvar</button>
