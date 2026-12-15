@@ -1,0 +1,133 @@
+/* Curso e certificado */
+.course-hero { display:grid; grid-template-columns:1fr 31.57%; background:var(--ink); color:#fff; min-height:194px; border-radius:14px; overflow:hidden }
+.course-hero > div:first-child { padding:32px 40px }
+.course-hero small { color:#ffac83; display:block }
+.course-hero h1 { margin:13px 0 18px; font-size:clamp(27px,2vw,34px) }
+.course-hero p { color:#e6e4f4; font-size:17px; font-weight:600 }
+.course-art { background-image:url("../assets/paisagem/curso.png") }
+.course-grid,.upload-grid,.instructions,.review-grid { display:grid; gap:clamp(32px,4vw,64px); grid-template-columns:1.24fr 1fr; margin-top:46px; align-items:start }
+.course-grid article h2,.list-head h2 { font-size:26px }
+.course-grid article > p { margin:18px 0 54px; font-size:19px }
+.course-grid .exercise { padding:24px; font-size:18px; min-height:209px }
+.exercise .note { color:var(--muted); margin-top:33px }
+.help,.upload { padding:35px 36px }
+.help h2 + p,.upload h2 + p,.review h2 + p { margin-top:16px }
+.help .stack { margin:50px 0 20px; gap:19px }
+.help .note,.tip { margin-top:26px; border-top:1px solid var(--line); padding-top:31px }
+.help { min-height:516px }
+.upload-grid { margin-top:56px; grid-template-columns:1.536fr 1fr; gap:32px }
+.upload-grid .help { min-height:463px }
+.upload-grid .help > p { margin-block:24px }
+.tip { display:flex; gap:18px; font-size:16px }
+.tip h3 { font-size:17px; margin-bottom:8px }
+.upload { min-height:626px; padding-inline:38px }
+.dropzone { width:100%; margin:46px 0 26px; color:var(--tone,var(--ink)); background:var(--tint,var(--base)); border:1.5px dashed var(--tone,#adabb9); border-radius:12px; display:grid; justify-items:center; align-content:center; min-height:195px; gap:16px; padding:14px 10px; --icon:34px; font-size:14px; text-align:center }
+.dropzone strong { font-size:19px; max-width:100%; overflow-wrap:anywhere }
+.dropzone > span { color:var(--muted); font-weight:650 }
+.dropzone.success { border-style:solid }
+.dropzone.danger span { color:var(--danger) }
+.dropzone.drag { outline:3px solid var(--orange); outline-offset:3px }
+.form-actions { display:flex; margin-top:85px; gap:30px }
+.form-actions .button:first-child { width:352px; max-width:65% }
+.form-actions .plain { padding-inline:30px }
+
+/* Avisos e decisões */
+.result { text-align:center; overflow:hidden; border-radius:16px; margin-inline:auto; position:relative }
+.leader-result { max-width:1072px; margin-top:10px; min-height:784px; padding-bottom:36px }
+#L12 .leader-result { margin-top:70px }
+.result-art { height:204px; background-image:url("../assets/paisagem/status.png") }
+.badge { width:96px; height:96px; margin:-76px auto 27px; background:var(--tint); color:var(--tone); box-shadow:0 0 0 8px var(--paper); position:relative; --icon:46px }
+.finish .badge { background:var(--orange); color:#fff }
+.eyebrow { font-size:14px; font-weight:800; color:var(--tone); margin:0 20px 15px }
+.result h1 { padding:0 18px }
+.description { max-width:790px; padding:0 20px; font-size:20px; margin:24px auto 0; min-height:92px }
+.result-note { max-width:802px; margin:35px auto 32px; width:calc(100% - 64px); background:var(--base); border-radius:10px; padding:16px; min-height:103px; display:grid; place-content:center; gap:10px }
+.result-note span { font-size:16px; color:var(--muted); overflow-wrap:anywhere }
+.finish .result-note { background:var(--mint) }
+.result .stack { max-width:420px; width:calc(100% - 40px); margin-inline:auto }
+.decision { max-width:836px; margin-top:40px; padding-block:45px; min-height:694px }
+.decision .badge { margin:0 auto 31px; width:90px; height:90px; --icon:44px }
+.decision h1 { font-size:34px }
+.decision .description { max-width:680px; margin-top:22px }
+.decision .result-note { max-width:652px; min-height:100px }
+.decision .stack { max-width:448px }
+
+/* Ajuda e histórico */
+.instructions { margin-top:48px; gap:39px; grid-template-columns:1.27fr 1fr; align-items:stretch }
+.guide { padding:40px }
+.guide li { display:flex; gap:18px; font-size:16px; min-height:148px }
+.guide h3 { margin-bottom:6px }
+.guide li:not(:last-child) div { flex:1; border-bottom:1px solid var(--line); margin-bottom:28px; padding-bottom:20px }
+.guide .button { max-width:420px }
+.summary { overflow:hidden }
+.guide-art { aspect-ratio:680/215; background-image:url("../assets/paisagem/ajuda.png") }
+.summary h2 { font-size:27px; margin:30px 32px 16px }
+.summary p,.summary ol { margin:0 32px 22px }
+.summary li { display:flex; align-items:center; gap:24px; font-size:18px; font-weight:700; min-height:75px }
+.summary li + li { border-top:1px solid var(--line) }
+.summary li > span { color:var(--rust); font-size:16px }
+.summary li strong { font-weight:650; font-size:17px; color:var(--muted); margin-left:auto; white-space:nowrap }
+.history-head { margin-bottom:42px }
+.history-title { display:flex; gap:24px; align-items:center }
+.history-title p { margin-top:5px; font-size:14px; font-weight:600 }
+.history-title .round { --icon:26px; background:var(--tint); color:var(--tone) }
+.history .link { --icon:18px }
+@media(min-width:801px) {
+  .history th:first-child { width:32% }
+  .history td:nth-child(2) { width:13% }
+  .history td:nth-child(3) { width:20% }
+  .history td:nth-child(4) { width:21% }
+}
+@media(max-width:1250px) {
+  .course-grid,.upload-grid,.instructions { gap:24px }
+  .help,.upload,.guide { padding:24px }
+  .form-actions { gap:10px }
+  .form-actions .plain { padding-inline:12px }
+  .guide li { padding-bottom:20px }
+  .history-title { gap:10px }
+}
+@media(max-width:800px) {
+  .course-hero { display:block; min-height:158px }
+  .course-hero > div:first-child { padding:17px 20px }
+  .course-hero h1 { font-size:23px; margin:14px 0 20px }
+  .course-hero p { font-size:14px }
+  .course-grid,.upload-grid,.instructions { display:block; margin-top:32px }
+  .course-grid article h2 { font-size:22px }
+  .course-grid article > p { font-size:16px; margin:12px 0 40px; min-height:95px }
+  .course-grid .exercise { padding:23px; font-size:16px }
+  .course-grid .exercise h3 { font-size:20px }
+  .help { background:none; border:0; padding:0; min-height:0!important; margin-top:36px }
+  .help .stack { margin:31px 0 12px }
+  .upload-grid .help h2 { font-size:18px }
+  .upload-grid .help > p { margin-block:14px }
+  .upload { padding:23px 17px; min-height:0 }
+  .upload h2 { font-size:19px }
+  .upload h2 + p { margin-top:12px }
+  .dropzone { min-height:146px; gap:12px; margin:30px 0 18px; grid-template-columns:minmax(0,1fr) }
+  .dropzone strong { font-size:16px }
+  .form-actions { display:grid; margin-top:36px; gap:8px }
+  .form-actions .button:first-child { width:100%; max-width:none }
+  .leader-result,.decision,#L12 .leader-result { margin-top:2px; min-height:0; padding-bottom:32px }
+  .result-art { height:auto; aspect-ratio:362/126; background-image:url("../assets/paisagem/status-mobile.png") }
+  .badge { width:72px; height:72px; margin:-58px auto 25px; --icon:34px; box-shadow:0 0 0 7px var(--paper) }
+  .result h1 { font-size:26px }
+  .description { font-size:16px; min-height:0; padding-inline:17px; margin-top:23px }
+  .result-note { width:calc(100% - 30px); margin:28px auto; min-height:122px; font-size:15px }
+  .result-note span { font-size:14px }
+  .result .stack { gap:12px; width:calc(100% - 38px) }
+  .decision { padding-top:44px }
+  .guide { padding:0; background:none; border:0 }
+  .guide li { gap:14px; min-height:0; padding-block:0 18px; font-size:15px }
+  .guide li:not(:last-child) div { margin-bottom:0 }
+  .guide .button { margin-top:12px; max-width:none }
+  .guide .note { margin-top:22px }
+  .history-head { display:block; margin-bottom:28px }
+  .history-head .meter { display:none }
+  .history tr { grid-template-areas:"name name" "tag action" }
+  .history th { grid-area:name }
+  .history td:nth-child(2),.history td:nth-child(4) { display:none }
+  .history td:nth-child(3) { grid-area:tag }
+  .history td:nth-child(5) { grid-area:action; justify-self:end }
+  .history-title p { margin-top:10px; font-size:13px }
+  .history-title p .narrow { display:inline!important }
+}

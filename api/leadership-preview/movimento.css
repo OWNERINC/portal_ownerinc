@@ -1,0 +1,62 @@
+/* Feedback de foco, clique e toque */
+.button,.icon,.nav-item,.dropzone,.account,.icon-btn,.certificate,.tab { transition:transform .21s var(--ease),background-color .18s,color .18s,box-shadow .18s }
+.button:active:not(:disabled),.nav-item:active,.icon-btn:active,.dropzone:active { transform:translateY(1px) scale(.985); transition-duration:65ms; filter:brightness(.96) }
+@media(hover:hover) and (pointer:fine) {
+  .button:hover:not(:active,:disabled) { transform:translateY(-2px); box-shadow:0 5px 12px #211e4c24 }
+  .primary:hover { background:#393579 }
+  .button.secondary:hover:not(:active) { box-shadow:inset 0 0 0 1px var(--ink),0 4px 10px #211e4c14 }
+  :is(.secondary,.plain,.icon-btn,.nav-item:not([aria-current])):hover { background:#f0eff3 }
+  .nav-item:hover .icon,.button:hover .i-arrow-right,.link:hover .i-chevron-right { transform:translateX(3px) }
+  .button:hover :is(.i-send,.i-pencil,.i-external-link) { transform:translate(2px,-2px) }
+  .button:hover :is(.i-upload,.i-award),.dropzone:hover .icon { transform:translateY(-3px) }
+  .button:hover .i-history { transform:rotate(-28deg) }
+  .button:hover .i-check { transform:scale(1.16) }
+  .dropzone:hover { border-color:var(--ink); box-shadow:0 4px 14px #211e4c12 }
+  .certificate-preview:hover .certificate { transform:scale(1.015) }
+  .link:hover,.adjust-link:hover,.step-open:hover,.file-row:hover { text-decoration:underline; text-underline-offset:4px }
+  .link:hover .i-arrow-left { transform:translateX(-3px) }
+  .tab:hover::after { transform:scaleX(1); opacity:.6 }
+  .records tr:has(a,button):hover { background:#f3f2f5 }
+}
+@keyframes open-box { from { opacity:0; transform:translateY(16px) scale(.966) } }
+@keyframes exit-box { to { opacity:0; transform:translateY(7px) scale(.988) } }
+@keyframes fade-in { from { opacity:0 } }
+@keyframes fade-out { to { opacity:0 } }
+dialog[open] { animation:open-box .29s var(--ease) both }
+dialog[open]::backdrop { animation:fade-in .21s ease-out both }
+dialog.closing { animation:exit-box .13s ease-in both }
+dialog.closing::backdrop { animation:fade-out .13s ease both }
+.screen { animation:fade-in .21s var(--ease) backwards }
+.badge { animation:pop .42s .095s var(--ease) backwards }
+.dropzone.danger .icon { animation:lock .35s .14s var(--ease) }
+.dropzone.success .icon { animation:pop .35s .06s var(--ease) }
+.spark { position:absolute; pointer-events:none; opacity:0; border-radius:24%; z-index:2 }
+@keyframes pop { 0% { transform:scale(.9) } 55% { transform:scale(1.09) } 100% { transform:none } }
+@keyframes lock{30%{transform:rotate(-12deg)}55%{transform:rotate(9deg)}75%{transform:rotate(-5deg)}}
+@keyframes dashes{to{stroke-dashoffset:-24}}
+@keyframes ring{0%{opacity:.45;transform:scale(.94)}90%,100%{opacity:0;transform:scale(1.28)}}
+@keyframes land{0%{opacity:0;transform:scale(.7) translateY(6%)}65%{opacity:1;transform:scale(1.065)}100%{transform:none}}
+.lesson .before-unlock{display:none}
+@media(prefers-reduced-motion:no-preference){
+  .unlocking .current .before-unlock{--old:calc(78 * var(--u));display:grid;place-items:center;width:var(--old);height:var(--old);left:calc(var(--cx) - var(--old)/2);top:calc(var(--cy) - var(--old)/2);color:#77758e;background:#e0dfe7;box-shadow:0 var(--drop) #bdbbcb;border-radius:50%;animation:unlock .24s calc(var(--arrival) - 130ms) var(--ease) both}
+
+  .before-unlock:before{content:'';position:absolute;inset:calc(5 * var(--u));border-radius:50%;border:max(1px,calc(1.5 * var(--u))) solid #ffffff88}
+  .before-unlock svg{width:40%}
+}
+@keyframes unlock{0%{opacity:1;transform:scale(1)}45%{transform:scale(.87) rotate(-7deg);opacity:1}100%{transform:scale(.75) translateY(-12%) rotate(6deg);opacity:0}}
+@keyframes label{from{opacity:0;transform:translateY(6px)}}
+@keyframes tick{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@keyframes tilt{0%{transform:rotate(-16deg) scale(.72)}63%{transform:rotate(6deg) scale(1.08)}100%{transform:none}}
+.trail.travel .current .coin{animation:land .44s var(--arrival) var(--ease) backwards}
+.trail.travel .current .bubble{animation:label .31s calc(var(--arrival) + 160ms) var(--ease) backwards}
+.trail.travel .ring:before{animation:ring 1.35s calc(var(--arrival) + 280ms) ease-out 2}
+.trail.travel .new-done .disc svg path,.badge .tick,.attachment .tick{stroke-dasharray:1;animation:tick .36s .16s var(--ease) backwards}
+.badge .i-trophy{animation:tilt .55s .12s var(--ease) backwards}
+
+@media(max-width:800px) { .unlocking .current .before-unlock { --old:calc(54 * var(--u)) } }
+@media(prefers-reduced-motion:reduce) {
+  *,*::before,*::after,dialog::backdrop { animation:none!important; transition:none!important; scroll-behavior:auto!important }
+  .button,.icon,.disc,.bubble,.disc svg,.certificate,.nav-item,.dropzone,.icon-btn { transform:none!important }
+  .current:hover .ring { transform:translateY(calc(2 * var(--u))) }
+  .lesson:active .disc { filter:brightness(.9) }
+}

@@ -1,0 +1,144 @@
+/* Fila, turma, decisões e histórico */
+.tabs { display:flex; gap:32px; margin-top:56px; box-shadow:inset 0 -1px var(--line) }
+.tab { text-align:center; font-weight:600; color:var(--muted); border-radius:0; padding:12px 0 19px; width:173px; position:relative }
+.tab[aria-current] { color:var(--ink); font-weight:800 }
+.tab::after { position:absolute; inset:auto 0 0; height:4px; background:var(--orange); content:""; border-radius:5px; transform:scaleX(0); transition:transform .2s var(--ease) }
+.tab[aria-current]::after { transform:scaleX(1) }
+.list-head { display:flex; gap:20px; justify-content:space-between; align-items:center; margin:52px 0 30px }
+.sort { font-size:16px; font-weight:650; display:inline-flex; align-items:center; gap:10px }
+.sort .icon { color:var(--rust) }
+.sort.reversed .icon { transform:scaleY(-1) }
+.records { border-spacing:0 6px; width:100%; text-align:left; font-size:16px; table-layout:fixed }
+.records :is(td,th) { padding:14px clamp(10px,1.4vw,28px); font-weight:650; overflow-wrap:anywhere }
+.records :is(td,th):first-child { border-radius:12px 0 0 12px }
+.records :is(td,th):last-child { border-radius:0 12px 12px 0 }
+.records thead th { background:var(--selected); height:62px; font-size:12px; font-weight:800; letter-spacing:1.2px }
+.records tbody tr { height:125px; background:var(--paper) }
+.records tbody tr > * { border-block:1px solid var(--line) }
+.records tbody th { border-left:1px solid var(--line); font-size:clamp(16px,1.1vw,19px) }
+.records tbody td:last-child { border-right:1px solid var(--line) }
+.records .button { min-height:46px; padding:10px 14px; width:100% }
+.records + .note { margin-top:36px }
+.identity { display:flex; gap:18px; align-items:center }
+.identity .avatar { width:44px; height:44px; font-size:15px; font-weight:800 }
+.records tr:nth-child(even) .avatar { background:var(--peach); color:var(--rust) }
+@media(min-width:801px) { .queue th:first-child,.decisions th:first-child,.group th:first-child { width:25% } }
+@media(min-width:801px) { .queue :nth-child(2):is(th,td),.decisions :nth-child(2):is(th,td) { width:29%; font-weight:700 } }
+@media(min-width:801px) { .queue :nth-child(3):is(th,td) { width:16% } }
+@media(min-width:801px) { .queue :nth-child(4):is(th,td) { width:15% } }
+.decisions td:last-child p { font-size:15px; margin-top:6px }
+.group-stats { display:flex; margin-block:36px 26px; min-height:120px; align-items:center }
+.group-stats div { flex:1; display:flex; flex-direction:column-reverse; padding-inline:32px; gap:4px }
+.group-stats div + div { border-left:1px solid var(--line) }
+.group-stats dd { font-size:28px; font-weight:800 }
+.group-stats dt { color:var(--muted); font-size:15px }
+.group tbody tr { height:84px }
+@media(min-width:801px) { .group :nth-child(2):is(th,td) { width:32% } }
+@media(min-width:801px) { .group :nth-child(3):is(th,td) { width:18% } }
+.mini { width:100%; max-width:404px; font-size:14px }
+.empty-queue { margin:110px auto; max-width:620px; text-align:center }
+.empty-queue > .icon { --icon:48px; color:var(--success) }
+.empty-queue h2 { margin:18px 0 12px; font-size:30px }
+.empty-queue .button { max-width:330px; margin:36px auto 0 }
+/* Documento e formulário do DHO */
+.review-grid { margin-top:32px; grid-template-columns:1.17fr 1fr; gap:32px; align-items:stretch }
+.candidate,.review { min-height:748px; padding:34px }
+.candidate header { display:flex; gap:22px; align-items:center; border-bottom:1px solid var(--line); padding-bottom:34px }
+.candidate header .tag { margin-left:auto }
+.candidate .avatar { width:52px; height:52px }
+.candidate p { font-size:16px; margin-top:7px; font-weight:600 }
+.certificate-preview { background:#edebea; width:100%; padding:32px 8.5%; margin-top:35px; display:block; text-align:center; border-radius:12px }
+.certificate { container-type:inline-size; display:flex; align-items:center; justify-content:center; flex-direction:column; position:relative; width:100%; aspect-ratio:637/379; background:white; color:var(--ink); text-align:center }
+.certificate:before { content:""; position:absolute; inset:6.4% 3.8%; border:1px solid #b8b4c6 }
+.certificate .icon { --icon:6.3cqw; margin-bottom:2cqw }
+.certificate strong { font-size:4.7cqw }
+.certificate b { font-size:3.8cqw; margin:4cqw 0 2cqw; font-weight:700 }
+.certificate span { font-size:2.8cqw; color:var(--muted) }
+.certificate small { font-size:2.05cqw; margin-top:6cqw; color:var(--muted); letter-spacing:.14cqw }
+.file-row { display:flex; width:100%; gap:14px; margin-top:36px; font-weight:700; --icon:22px; overflow-wrap:anywhere }
+.file-row .icon { color:var(--rust) }
+.file-row .i-expand { margin-left:auto }
+.file-row small { display:block; margin-top:8px; font-size:14px; font-weight:500; letter-spacing:0; color:var(--muted) }
+.review { padding:36px }
+.review .note { margin:36px 0 42px }
+.review label { display:block; margin-top:50px; font-weight:800; font-size:16px }
+.review textarea { resize:vertical; width:100%; margin-top:16px; border:1px solid var(--ink); background:var(--paper); font-size:16px; border-radius:10px; padding:16px 18px; min-height:162px }
+.checklist { display:grid; gap:18px; margin:38px 0; font-weight:650 }
+.checklist li { display:flex; gap:12px; align-items:center }
+.checklist .icon { color:var(--success) }
+.last-review { padding:20px; border-radius:10px; background:var(--base) }
+.last-review h3 { font-size:16px; margin-bottom:8px }
+.last-review p { font-size:15px }
+@media(max-width:1450px) {
+  .records :is(td,th) { padding-inline:12px; font-size:15px }
+  .records thead th { font-size:11px }
+  .records .tag { padding-inline:9px; font-size:12px }
+  .identity { gap:10px }
+  .candidate,.review { padding:24px; min-height:0 }
+  .candidate header { gap:10px }
+  .candidate header .tag { display:none }
+  .mini .optional { display:none }
+}
+@media(max-width:900px) {
+  .records .button { padding:8px; font-size:14px }
+  .history-title .round { display:none }
+}
+@media(max-width:800px) {
+  .tabs { gap:12px; margin-top:36px; font-size:14px }
+  .tab { flex:1; white-space:nowrap; width:auto }
+  .tab:first-child { flex:1.36 }
+  .list-head { margin:30px 0 22px }
+  .list-head h2 { font-size:22px }
+  .records,.records tbody { display:block }
+  .records thead { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden }
+  .records tbody { display:grid; gap:12px }
+  .records tbody tr { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:14px 8px; padding:17px 16px; border:1px solid var(--line); border-radius:12px; height:auto; min-height:170px }
+  .records tbody tr :is(td,th) { width:auto; border:0; padding:0; font-size:15px; border-radius:0 }
+  .records tbody tr > :is(th,td):last-child { border:0; border-radius:0 }
+  .records tbody tr th { font-size:17px }
+  .records tbody .tag { padding:5px 10px }
+  .records + .note { margin-top:26px }
+  .queue tr,.decisions tr,.group tr { grid-template-areas:"person person" "course status" "date action" }
+  .records:not(.history) th { grid-area:person }
+  .queue td:nth-child(2),.decisions td:nth-child(2),.group td:nth-child(2) { grid-area:course }
+  .queue td:nth-child(3),.decisions td:nth-child(4) { grid-area:date; font-size:13px; color:var(--muted) }
+  .queue td:nth-child(4),.decisions td:nth-child(3),.group td:nth-child(3) { grid-area:status; justify-self:end }
+  .queue td:last-child { grid-area:action; min-width:116px }
+  .decisions td:last-child { grid-column:1/-1; display:flex; align-items:center; justify-content:space-between }
+  .decisions td:last-child p { margin:0; font-size:13px }
+  .group-stats { margin-block:24px; min-height:96px }
+  .group-stats div { padding-inline:8px; text-align:center }
+  .group-stats dd { font-size:21px }
+  .group-stats dt { font-size:13px }
+  .group td:last-child { display:none }
+  .group tbody tr { grid-template-areas:"person status" "course course"; min-height:155px }
+  .mini { max-width:none }
+  .mini b,.mini .optional { display:none }
+  .review-grid { display:grid; grid-template-columns:minmax(0,1fr); gap:40px }
+  .candidate { padding:22px 16px }
+  .candidate header { gap:14px; padding-bottom:22px }
+  .candidate .avatar { width:44px; height:44px }
+  .candidate h2 { font-size:18px }
+  .candidate p { font-size:14px }
+  .certificate-preview { margin-top:22px; padding:18px 5% }
+  .certificate { aspect-ratio:298/186 }
+  .certificate small { font-size:2.75cqw }
+  .certificate span { font-size:4cqw }
+  .certificate strong { font-size:5.3cqw }
+  .certificate b { font-size:4.7cqw }
+  .file-row { margin-top:20px; gap:8px; font-size:14px; overflow-wrap:anywhere }
+  .review { padding:0; background:none; border:none }
+  .review .note { margin-block:22px }
+  .review label { margin-top:32px }
+  .review textarea { min-height:137px }
+  .checklist { gap:14px; margin-block:24px }
+  .empty-queue { margin-top:80px }
+}
+@media(max-width:380px) {
+  .records tbody tr { grid-template-columns:minmax(0,1fr); grid-template-areas:none!important }
+  .records tbody tr :is(td,th) { grid-area:auto!important; justify-self:stretch!important }
+  .records .tag { min-height:28px }
+  .identity .avatar { width:36px; height:36px }
+  .group-stats dt { font-size:11px }
+  .group-stats dd { font-size:18px }
+}

@@ -11,6 +11,12 @@ const app = express();
 
 configureTrustProxy(app);
 app.disable('x-powered-by');
+// The private preview is never conditionally cacheable (including auth errors).
+app.use('/api/leadership-preview', (req, res, next) => {
+  res.set('Cache-Control', 'private, no-store');
+  res.vary('Authorization');
+  next();
+});
 app.use(requestContext);
 app.use(safeResponses);
 app.use(cors(allowedOrigins(process.env)));
@@ -44,6 +50,7 @@ app.use('/api/knowledge', require('./routes/knowledge'));
 app.use('/api/reminders', require('./routes/reminders'));
 app.use('/api/academy',   require('./routes/academy'));
 app.use('/api/pages',     require('./routes/pages'));
+app.use('/api/leadership-preview', require('./routes/leadership-preview'));
 app.use('/api/benefits',  require('./routes/benefits'));
 app.use('/api/upload',    require('./routes/upload'));
 app.use('/api/solides',   require('./routes/solides'));

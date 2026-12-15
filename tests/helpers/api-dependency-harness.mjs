@@ -46,7 +46,7 @@ async function loadSource(relative, dependencies) {
   return module.exports;
 }
 
-export async function createDependencyHarness(t, { forbidEditorial = false } = {}) {
+export async function createDependencyHarness(t, { forbidEditorial = false, leadershipPreview = false } = {}) {
   const state = {
     sql: [], verifiedTokens: [], files: new Map(), writes: [],
     knowledge: [], benefits: [],
@@ -58,6 +58,7 @@ export async function createDependencyHarness(t, { forbidEditorial = false } = {
     connections: 0, releases: 0, incoming: [],
   };
   const audit = sql => /INSERT INTO audit_log/.test(sql);
+  const profiles = structuredClone(users);
   const pool = {
     async query(sql, params = []) {
       state.sql.push({ sql, params });
@@ -65,7 +66,7 @@ export async function createDependencyHarness(t, { forbidEditorial = false } = {
         throw new Error(`Forbidden editorial SQL: ${sql}`);
       }
       if (/pg_advisory_xact_lock/.test(String(sql)) && !forbidEditorial) return { rows: [] };
-       if (/FROM users u/.test(sql)) return { rows: Object.values(users).filter(user => user.uid === params[0]).map(user => ({ ...structuredClone(user), ethics_accepted: true })) };
+      if (/FROM users u/.test(sql)) return { rows: Object.values(profiles).filter(user => user.uid === params[0]).map(user => ({ ethics_accepted: true, ...structuredClone(user) })) };
       if (/COUNT\(\*\)/.test(sql)) return { rows: [{ count: 0 }] };
       if (/FROM knowledge_base/.test(sql)) {
         const requested = params[0];
@@ -147,7 +148,7 @@ export async function createDependencyHarness(t, { forbidEditorial = false } = {
     ['../db', pool], ['../middleware/auth', auth], ['node:fs/promises', files],
   ]);
   const actualRoutes = new Map();
-  for (const name of ['knowledge', 'benefits', 'reminders', 'upload']) {
+  for (const name of ['knowledge', 'benefits', 'reminders', 'upload', ...(leadershipPreview ? ['leadership-preview'] : [])]) {
     actualRoutes.set(`./routes/${name}`, await loadSource(`routes/${name}.js`, dependencies));
   }
   // Load the real index so JSON sizes, query defaults, request IDs, error
@@ -174,5 +175,5 @@ export async function createDependencyHarness(t, { forbidEditorial = false } = {
   });
   await new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', resolve); });
   const address = server.address();
-  return { app, state, server, port: address.port, request: supertest(`http://127.0.0.1:${address.port}`) };
+  return { app, state, profiles, server, port: address.port, request: supertest(`http://127.0.0.1:${address.port}`) };
 }
