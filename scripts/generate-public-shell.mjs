@@ -62,14 +62,20 @@ function activeClass(active) {
   return active ? ' class="active" aria-current="page"' : '';
 }
 
-function navItem(href, label, icon, className = '', active = false, id = '') {
+function navItem(href, label, icon, className = '', active = false, id = '', hidden = false) {
   const classes = className ? ` class="${className}"` : '';
   const elementId = id ? ` id="${id}"` : '';
-  return `      <li${elementId}${classes}><a href="./${href}"${activeClass(active)} title="${label}"><i data-lucide="${icon}"></i><span>${label}</span></a></li>`;
+  return `      <li${elementId}${classes}${hidden ? ' hidden' : ''}><a href="./${href}"${activeClass(active)} title="${label}"><i data-lucide="${icon}"></i><span>${label}</span></a></li>`;
 }
 
 function sidebar(current) {
-  const items = pages.map(([page, label, icon]) => navItem(`${page}.html`, label, icon, '', current === page)).join('\n');
+  // Academy is currently hidden from the Portal menu; reserve its learning slot.
+  const learningSlot = pages.some(([page]) => page === 'academy') ? 'academy' : 'reminders';
+  const items = pages.flatMap(([page, label, icon]) => {
+    const item = navItem(`${page}.html`, label, icon, '', current === page);
+    return page === learningSlot ? [item, navItem('admin-preview.html', 'Trilha do líder',
+      'graduation-cap', '', false, 'leadership-preview-link', true)] : [item];
+  }).join('\n');
   return `<!-- generated:portal-sidebar -->
     <ul class="sidebar-nav">
       <li class="nav-group-label" aria-hidden="true">PORTAL</li>

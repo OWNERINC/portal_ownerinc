@@ -475,8 +475,18 @@ export async function startRouter() {
     if (event.persisted) return;
     activePage?.dispose(); activePage = null; disposePageUI();
   });
+  function revalidatePreviewLink() {
+    // Do not paint the shortcut from the shell's optimistic role snapshot.
+    // Once shown, regain freshness on return to the tab, even without a SPA transition.
+    if (document.hidden || !document.querySelector('#leadership-preview-link:not([hidden])')) return;
+    void getCurrentUserDoc().catch(() => {}); // Auth owns removal on rejection/session loss.
+  }
+  window.addEventListener('focus', revalidatePreviewLink);
+  document.addEventListener('visibilitychange', revalidatePreviewLink);
   window.addEventListener('pageshow', event => {
-    if (event.persisted && !activePage) void navigate(location.href, { initial: true });
+    if (!event.persisted) return;
+    if (!activePage) void navigate(location.href, { initial: true });
+    else revalidatePreviewLink();
   });
   new MutationObserver(() => {
     // Auth removes this same-account visual marker on definitive session loss.
