@@ -151,6 +151,11 @@ export async function createDependencyHarness(t, { forbidEditorial = false, lead
   for (const name of ['knowledge', 'benefits', 'reminders', 'upload', ...(leadershipPreview ? ['leadership-preview'] : [])]) {
     actualRoutes.set(`./routes/${name}`, await loadSource(`routes/${name}.js`, dependencies));
   }
+  if (leadershipPreview) {
+    const profilesRouter = express.Router();
+    profilesRouter.get('/me', auth.authMiddleware, (req, res) => res.json(req.user));
+    actualRoutes.set('./routes/users', profilesRouter);
+  }
   // Load the real index so JSON sizes, query defaults, request IDs, error
   // responses and private-static denials cannot drift into a copied test app.
   // Unrelated routes are inert: no SMTP, Firebase SDK, PostgreSQL or services.

@@ -13,7 +13,10 @@ let pendingValidation = null;
 let visualSnapshot = null;
 
 function setAuthState(state) {
-  document.documentElement.dataset.authState = state;
+  const root = document.documentElement;
+  root.dataset.authState = state;
+  const preview = document.querySelector('#leadership-preview-link');
+  if (preview) preview.hidden = state !== 'ready' || root.dataset.portalRole !== 'admin';
 }
 
 function renderAuthUnavailable() {
@@ -314,7 +317,7 @@ export async function getCurrentUserDoc({ allowPendingEthics = false } = {}) {
     setAuthState('pending');
     const validation = (async () => {
       try {
-        const { data: user } = await requestAPI('/api/users/me', {}, session);
+        const { data: user } = await requestAPI('/api/users/me', { cache: 'no-store' }, session);
         assertCurrentSession(session);
         if (!user || user.uid !== session.uid) {
           await endSession('session');

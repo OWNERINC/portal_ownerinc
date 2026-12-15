@@ -42,6 +42,7 @@ function harness({ uid = 'a', persistedUid = uid, snapshot = visualSnapshot(uid)
   const requests = [];
   let signouts = 0;
   const main = { children: ['existing content'], replaceChildren(...children) { this.children = children; } };
+  const previewLink = { hidden: true };
   const auth = {
     currentUser: uid ? account(uid) : null,
     app: { name: '[DEFAULT]', options: { apiKey: 'test-key' } },
@@ -51,7 +52,7 @@ function harness({ uid = 'a', persistedUid = uid, snapshot = visualSnapshot(uid)
   const localStorage = storage(persistedUid ? { [firebaseKey]: JSON.stringify({ uid: persistedUid }) } : {});
   const document = {
     documentElement: { dataset: {} }, body: main,
-    querySelector: selector => selector === 'main' ? main : null,
+    querySelector: selector => selector === 'main' ? main : selector === '#leadership-preview-link' ? previewLink : null,
     createElement: () => ({ setAttribute() {}, addEventListener() {}, append() {} }),
   };
   const location = {
@@ -79,10 +80,41 @@ function harness({ uid = 'a', persistedUid = uid, snapshot = visualSnapshot(uid)
     vm.runInContext(`${source}\nglobalThis.api = { requireAuth, getCurrentUserDoc, getCachedUserSnapshot, authenticatedFetch, fetchAPI, fetchAPIPage, fetchAPIAsset, logout };`, context);
   }
   return {
-    api: context.api, auth, sessionStorage, localStorage, document, main, requests, redirects, location,
+    api: context.api, auth, sessionStorage, localStorage, document, main, previewLink, requests, redirects, location,
     changeUser, listeners, get signouts() { return signouts; },
   };
 }
+
+test('leadership shortcut requires a fresh accepted admin profile and disappears on revalidation, denial or session loss', async () => {
+  let profile = userDoc('a', { permissions: {} });
+  let reply = () => response(profile);
+  const h = harness({ fetchImpl: () => reply() });
+  assert.equal(h.document.documentElement.dataset.portalRole, 'admin', 'seeded visual snapshot');
+  assert.equal(h.previewLink.hidden, true);
+  await h.api.getCurrentUserDoc();
+  assert.equal(h.previewLink.hidden, false);
+  assert.equal(h.requests.at(-1)[1].cache, 'no-store');
+  const revalidation = deferred();
+  reply = () => revalidation.promise;
+  const next = h.api.getCurrentUserDoc();
+  await Promise.resolve();
+  assert.equal(h.previewLink.hidden, true);
+  profile = userDoc('a', { role: 'viewer' });
+  revalidation.resolve(response(profile));
+  await next;
+  assert.equal(h.previewLink.hidden, true);
+  reply = () => response(userDoc());
+  await h.api.getCurrentUserDoc();
+  assert.equal(h.previewLink.hidden, false);
+  reply = () => response({}, 503);
+  await assert.rejects(h.api.getCurrentUserDoc(), { status: 503 });
+  assert.equal(h.previewLink.hidden, true);
+  reply = () => response(userDoc());
+  await h.api.getCurrentUserDoc();
+  assert.equal(h.previewLink.hidden, false);
+  h.changeUser(null);
+  assert.equal(h.previewLink.hidden, true);
+});
 
 test('early shell retains old same-account navigation, but rejects legacy, mismatched and signed-out snapshots', () => {
   const valid = harness({ loadModule: false });

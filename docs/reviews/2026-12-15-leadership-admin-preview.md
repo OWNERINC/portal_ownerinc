@@ -1,7 +1,8 @@
 # OWN-244 · Prévia da Trilha do líder (v1.3)
 
-Somente administradores autenticados do Portal podem abrir a prévia. No Admin,
-abra **Trilha do líder · prévia**. Sem fragmento, inicia em **Primeiro acesso**
+Somente administradores autenticados do Portal podem abrir a prévia. No
+Dashboard, escolha **Trilha do líder** no menu principal (abra **Menu** no
+celular). Sem fragmento, inicia em **Primeiro acesso**
 (0%). O botão **Prévia · dados fictícios** abre o índice dos 22 estados de líder
 e 10 de DHO, inclusive os casos de indisponibilidade, alteração de curso, ajuste,
 fila vazia e conclusão. Os links compartilháveis dentro do Portal usam
@@ -75,3 +76,55 @@ elegibilidade, turma, revisores, prazo e guarda de certificados. O piloto real
 exige autorização e implementação próprias para essa política, armazenamento
 privado, histórico, revogação, aprovação concorrente/idempotente e verificação
 fim a fim. Administrador da prévia não é revisor do DHO.
+
+## Correção de visibilidade no menu principal
+
+**Causa confirmada:** os HTMLs de `dashboard.html` e `admin.html`, o CSS de
+layout e os scripts `router.js` e `auth.js` servidos correspondiam à revisão
+`553a40fa449f544326c733ffeeb4ad2a22d943c0` ([deploy](https://github.com/OWNERINC/portal_ownerinc/actions/runs/49629767384)).
+O link existia apenas no cabeçalho interno de `admin.html`, não no menu gerado.
+Com administrador de teste, ele aparecia tanto na carga direta de Admin como na
+SPA após partir do Dashboard. A SPA troca `main`/topbar e preserva a sidebar.
+Isso explica a falta do atalho na navegação habitual; não identifica o estado da
+conta ou do navegador do operador. JS/CSS estavam sendo servidos com `no-cache`
+e o endpoint, sem autenticação, retornava 401 com `private, no-store`.
+
+O menu agora tem uma única entrada **Trilha do líder** no espaço de aprendizado
+do grupo Portal, entre Notificações e Pages. Se Academy voltar ao menu, sua
+posição é imediatamente acima da Trilha; Academy permaneceu oculto conforme a
+decisão vigente. O item é o mesmo na sidebar desktop e na gaveta mobile.
+O HTML nasce com `hidden`; apenas a validação bem-sucedida do administrador
+em `/api/users/me` (consulta sem cache) o torna visível, nunca o snapshot do navegador. A revalidação
+da SPA ou ao retornar à aba volta a ocultá-lo durante a consulta; se a
+validação falhar, a sessão terminar ou o papel mudar, ele permanece oculto.
+O botão interno duplicado do Admin foi removido. O link abre direto em L02 na
+experiência v1.3; a API e as regras do piloto não foram alteradas.
+
+`node tests/visual/check-leadership-navigation.mjs` compara o menu e o Admin
+montados antes/depois em 1440 × 900 e 390 × 844. Use
+`PLAYWRIGHT_MODULE_PATH` para `playwright/index.mjs`, `LEADERSHIP_NAV_OUTPUT`
+para uma pasta nova e `LEADERSHIP_BASELINE_PUBLIC` para `public/` extraído com
+`git archive 553a40fa449f544326c733ffeeb4ad2a22d943c0 public` fora do projeto.
+O ensaio inicia no Dashboard, abre a prévia pelo atalho renderizado, retorna,
+contrasta carga direta e SPA, e verifica cache de papel antigo, retirada do
+papel administrativo, colaborador e visitante. O servidor da prévia é real no loopback, com
+identidades fictícias; os PNGs e `results.json` são evidências locais.
+
+**Resultado local:** 26 capturas e `results.json` em
+`%TEMP%\opencode\own244-nav-final`; 64 comparações da experiência v1.3 em
+`%TEMP%\opencode\own244-nav-parity`. `generate-public-shell.mjs --check` e
+`npm run verify` passaram (1.351 aprovados, 5 pulados, 0 falhas).
+
+**Roteiro pós-deploy para o CoS:**
+
+1. Confirme o SHA do deploy e a revisão do HTML/JS servido. Em uma aba antiga,
+   recarregue o documento do Dashboard uma vez: a SPA não substitui a sidebar
+   da revisão anterior em navegação interna.
+2. Com admin já autorizado, no desktop e no celular, abra **Trilha do líder**
+   pelo Dashboard. Confirme abertura direta em 0%, aviso de dados fictícios e
+   retorno pelo menu da prévia. Ao entrar no Admin por navegação interna ou
+   por URL, confirme que só há a entrada do menu.
+3. Com colaborador comum e visitante, confirme ausência visual do atalho e
+   negativa em `/admin-preview.html#DHO05`. Em `/api/leadership-preview`,
+   confira 403 com token do colaborador ou 401 sem sessão, e `private, no-store`.
+   Não conceda papéis novos nem use os perfis do piloto.
