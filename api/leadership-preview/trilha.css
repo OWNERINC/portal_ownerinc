@@ -1,0 +1,135 @@
+/* Mapa. Só o traçado e os marcos seguem coordenadas da arte aprovada. */
+.map-head,.history-head { display:flex; align-items:center; justify-content:space-between; gap:24px }
+.map-intro p { margin-top:10px }
+.map-head { margin-bottom:36px }
+.meter { position:relative; display:flex; justify-content:space-between; align-items:flex-start; gap:5px; width:min(33%,404px); padding-bottom:19px; line-height:1.3; font-size:15px; font-weight:700 }
+.meter b { color:var(--rust) }
+.meter .bars { position:absolute; inset:auto 0 0; display:flex; gap:6px; height:8px }
+.bars i,.bars i:before { flex:1; background:#dfdde5; border-radius:99px }
+.bars i:before { content:""; display:block; height:100%; background:var(--orange); transform-origin:left }
+.bars i.empty:before { display:none }
+.bars .fill:before { animation:meter .58s .17s var(--ease) backwards }
+@keyframes meter { from { transform:scaleX(0) } }
+.map-space { container-type:inline-size }
+.trail {
+  --u:calc(100cqw / 1584); --arrival:110ms;
+  --drop:calc(8 * var(--u)); --lift:calc(6 * var(--u));
+  position:relative; aspect-ratio:1584/495; isolation:isolate;
+  background:#f9f8f5 url("../assets/paisagem/mapa.png") center/100% 100% no-repeat;
+  border-radius:18px; box-shadow:inset 0 0 0 1px var(--line);
+}
+.trail.unlocking { --arrival:590ms }
+.trail .route { position:absolute; inset:0; width:100%; height:100%; pointer-events:none }
+.route .draw { animation:draw-path .57s .23s var(--ease) backwards }
+@keyframes draw-path { from { stroke-dashoffset:1 } to { stroke-dashoffset:0 } }
+.trail .lesson {
+  --cx:calc(142 * var(--u)); --cy:calc(62 * var(--u));
+  left:calc(var(--x) * var(--u) - var(--cx)); top:calc(var(--y) * var(--u) - var(--cy));
+  width:calc(284 * var(--u)); height:calc(188 * var(--u)); font-weight:700;
+}
+.trail .current { --cy:calc(117 * var(--u)); height:calc(261 * var(--u)) }
+.step-0 { --x:332; --y:266 }
+.step-1 { --x:620; --y:153 }
+.step-2 { --x:976; --y:265 }
+.step-3 { --x:1316; --y:294 }
+.lesson b { font-weight:inherit }
+.trail .lesson{pointer-events:auto;display:block;position:absolute;background:none;outline:none;border-radius:calc(20 * var(--u));z-index:1;text-align:center;--size:calc(78 * var(--u));--token:var(--ink);--shade:#16123c;--stroke:#ffffff45;--state:#345f50}
+.lesson.done{color:var(--ink)}
+.trail .lesson.current{--size:calc(102 * var(--u));--token:var(--orange);--shade:#b43b12;--state:#c4461a}
+.trail .lesson.locked{--token:#e0dfe7;--shade:#bdbbcb;--stroke:#ffffff88;color:#504e6b;--state:#606362;cursor:help}
+.lesson span{display:block;position:absolute;pointer-events:none}
+.lesson .coin{width:var(--size);height:var(--size);left:calc(var(--cx) - var(--size)/2);top:calc(var(--cy) - var(--size)/2);border-radius:50%;background:var(--shade);box-shadow:0 var(--drop) 0 var(--shade)}
+.coin .disc{inset:0;background:var(--token);border-radius:50%;display:grid;place-items:center;color:white;transition:transform .22s var(--pop),box-shadow .21s,filter .2s}
+.disc:before{content:'';position:absolute;inset:calc(5 * var(--u));border-radius:50%;border:max(1px,calc(1.5 * var(--u))) solid var(--stroke)}
+.disc svg{width:52.5%;height:auto;transition:transform .25s var(--ease)}
+.locked .disc svg{width:40%;color:#77758e}
+.current .disc svg{width:43%;margin-left:7%}
+.coin .ring{inset:calc(-12 * var(--u));transform:translateY(calc(2 * var(--u)));border-radius:50%;background:var(--paper);box-shadow:inset 0 0 0 var(--u) #f7bca3,inset 0 0 0 calc(5 * var(--u)) #fadfd2;transition:transform .28s var(--ease),box-shadow .2s;z-index:-1}
+.coin .ring:before{content:'';position:absolute;inset:0;border-radius:50%;border:calc(3 * var(--u)) solid var(--orange);opacity:0}
+.lesson .title,.lesson .status,.lesson .hinttext{width:calc(324 * var(--u));left:calc(var(--cx) - 162 * var(--u));white-space:pre;line-height:1.3}
+.lesson .title{top:calc(var(--cy) + 62 * var(--u));font-size:calc(21 * var(--u));font-weight:800;transition:color .2s}
+.lesson.current .title{top:calc(var(--cy) + 79 * var(--u));font-size:calc(24 * var(--u))}
+.lesson .status,.lesson .hinttext{top:calc(var(--cy) + 97 * var(--u));font-weight:700;font-size:calc(16 * var(--u));color:var(--state);transition:opacity .15s,transform .2s var(--ease)}
+.current .status,.current .hinttext{top:calc(var(--cy) + 114 * var(--u))}
+.lesson .hinttext{opacity:0;transform:translateY(4px);color:var(--ink)}
+.current .bubble{top:calc(var(--cy) - 115 * var(--u));left:calc(var(--cx) - 74 * var(--u));width:calc(148 * var(--u));height:calc(34 * var(--u));background:var(--ink);border-radius:calc(7 * var(--u));font-size:calc(14 * var(--u));font-weight:800;line-height:calc(34 * var(--u));color:white;transition:transform .29s var(--ease)}
+.bubble:after{content:'';position:absolute;left:50%;bottom:0;transform:translate(-50%,90%);border:calc(9 * var(--u)) solid transparent;border-bottom:0;border-top-color:var(--ink)}
+.lesson:focus-visible{box-shadow:none}
+.lesson:focus-visible .coin{outline:3px solid var(--ink);outline-offset:calc(16 * var(--u))}
+.lesson:focus-visible .disc{transform:translateY(calc(-1 * var(--lift)))}
+.lesson:active .disc,.lesson.pressed .disc{transform:translateY(calc(.83 * var(--drop))) scale(.99)!important;filter:brightness(.95);transition-duration:70ms}
+.lesson:active .bubble,.lesson.pressed .bubble{transform:translateY(2px)!important;transition-duration:.1s}
+.lesson:active .disc svg{transform:scale(.92)!important}
+
+@media(min-width:801px) {
+  .lesson:focus-visible .hinttext { opacity:1; transform:none }
+  .lesson:focus-visible .status { opacity:0; transform:translateY(-3px) }
+}
+@media(hover:hover) and (pointer:fine) and (min-width:801px) {
+  .lesson:hover .disc{transform:translateY(calc(-1 * var(--lift)));filter:brightness(1.05);box-shadow:0 var(--lift) var(--shade)}
+  .current:hover .bubble{transform:translateY(calc(-5 * var(--u)))}
+  .current:hover .ring{transform:scale(1.055);box-shadow:inset 0 0 0 var(--u) #ee966e,inset 0 0 0 calc(5 * var(--u)) #fadfd2,0 5px 20px #e84f1c24}
+  .current:hover .disc svg{transform:translateX(5%) scale(1.06)}
+  .lesson.done:hover .disc svg{transform:scale(1.1)}
+  .lesson.locked:hover .disc{transform:translateY(calc(-2 * var(--u)));box-shadow:0 calc(2 * var(--u)) var(--shade);filter:brightness(.98)}
+  .locked:hover svg{animation:lock .41s var(--ease)}
+  .locked:hover .title{color:var(--ink)}
+  .lesson:hover .status{opacity:0;transform:translateY(-3px)}
+  .lesson:hover .hinttext{opacity:1;transform:translateY(0)}
+}
+
+.current-step { margin-top:28px; padding:32px 35px 32px 31px; display:grid; align-items:start; gap:34px; grid-template-columns:minmax(0,.86fr) minmax(0,1.1fr) minmax(244px,24.25%); min-height:212px }
+.step-head { display:grid; gap:13px }
+.step-head h2 { font-size:clamp(22px,1.6vw,30px) }
+.step-head p { font-size:15px; display:flex; align-items:center; gap:10px; --icon:19px; font-weight:600 }
+.step-head .icon,.exercise .icon { color:var(--orange) }
+.current-step .exercise { padding-left:34px; border-left:1px solid var(--line); align-self:stretch; font-size:16px }
+.exercise h3 { display:flex; align-items:center; gap:12px; --icon:22px }
+.exercise p { margin-top:17px; color:var(--ink) }
+.current-step .exercise p { color:var(--muted) }
+.current-step .stack { margin-top:1px }
+.map-footer { display:flex; justify-content:space-between; padding-top:20px }
+@media(min-width:801px) and (max-width:1350px) {
+  .current-step { gap:20px; padding:24px }
+  .current-step .exercise { padding-left:20px; font-size:14px }
+  .map-intro p { font-size:15px }
+  .meter { font-size:13px; width:34% }
+  .lesson .status,.lesson .hinttext { font-size:calc(19 * var(--u)) }
+  .lesson .title { font-size:calc(23 * var(--u)) }
+}
+@media(max-width:800px) {
+  .map-head { display:block; margin-bottom:30px }
+  .map-intro { min-height:98px; padding-top:2px; margin-right:calc(-1 * var(--gutter)); background:url("../assets/paisagem/mobile.png") right center/43% auto no-repeat }
+  .map-intro p { margin-top:11px; font-size:clamp(13px,3.6vw,15px) }
+  .meter { width:100%; font-size:15px; padding-bottom:18px }
+  .map-space { margin-inline:calc(-1 * var(--gutter)); background:#faf9f6 }
+  .trail {
+    --u:min(1.12px,calc(100cqw / 402)); --drop:calc(5 * var(--u)); --lift:calc(4 * var(--u));
+    margin:auto; max-width:450.24px; aspect-ratio:402/496; background:none; border-radius:0; box-shadow:none
+  }
+  .trail .lesson { --cx:calc(51 * var(--u)); --cy:calc(51 * var(--u)); --size:calc(54 * var(--u)); width:calc((396 - var(--x) + 51) * var(--u)); height:calc(104 * var(--u)); text-align:left }
+  .trail .lesson.current { --size:calc(68 * var(--u)) }
+  .step-0 { --x:70; --y:69 }
+  .step-1 { --x:129; --y:185 }
+  .step-2 { --x:73; --y:305 }
+  .step-3 { --x:149; --y:423 }
+  .lesson .title,.lesson.current .title,.lesson .status { width:auto; left:calc(var(--cx) + 51 * var(--u)); top:calc(var(--cy) - 7 * var(--u)); font-size:calc(18 * var(--u)) }
+  .lesson .status { top:calc(var(--cy) - 30 * var(--u)); font-size:calc(13 * var(--u)); font-weight:800 }
+  .lesson .hinttext { display:none }
+  .lesson .narrow { display:inline!important }
+  .current-step { margin:6px -4px 0; display:block; padding:16px 17px 26px }
+  .step-head { grid-template-columns:auto 1fr; gap:10px }
+  .step-head h2 { grid-column:1/-1; font-size:21px }
+  .step-head p { grid-column:2; grid-row:1; justify-self:end; font-size:14px }
+  .step-head .icon { display:none }
+  .current-step .stack { margin-top:20px }
+  .current-step .button { min-height:48px }
+  .map-footer { padding:20px 8px 0; gap:10px }
+  .map-footer .link { --icon:19px; font-size:clamp(13px,3.7vw,15px); gap:7px }
+}
+@media(max-width:370px) {
+  .map-intro { background-size:36% auto }
+  .step-head { gap:9px 0 }
+  .map-footer { padding-inline:0 }
+  .map-footer .link { font-size:12px }
+}
