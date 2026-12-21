@@ -21,7 +21,14 @@ const styles = [
   )),
 ].join('\n');
 const router = express.Router();
-const bundle = Buffer.from(JSON.stringify({ markup, styles }));
+// Destinos públicos aprovados para esta prévia, não uma configuração por usuário.
+const courseLinks = {
+  L19: 'https://escoladepessoas.com.br/curso/primeira-lideranca/',
+  L03: 'https://escoladepessoas.com.br/curso/lideranca-situacional/',
+  L20: 'https://escoladepessoas.com.br/curso/feedback-construtivo/',
+  L21: 'https://escoladepessoas.com.br/curso/pdi-na-pratica/',
+};
+const bundle = Buffer.from(JSON.stringify({ markup, styles, courseLinks }));
 
 function requireAdmin(req, res, next) {
   if (req.user.role !== 'admin') return res.status(403).json({ error: 'Acesso administrativo necessário.' });

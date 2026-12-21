@@ -65,17 +65,20 @@ function measurement() {
     return [x, y, width, height].map(Math.round);
   };
   const heading = section.querySelector('h1');
+  const headingText = document.createRange();
+  headingText.selectNodeContents(heading);
   const art = [...section.querySelectorAll('.map-space,.landscape')].filter(node => node.getClientRects().length);
   return {
     id: section.id, section: box(section), heading: box(heading), font: getComputedStyle(heading).fontFamily,
+    headingText: box(headingText),
     color: getComputedStyle(heading).color, ink: getComputedStyle(document.body).backgroundColor,
     art: art.map(box), overflow: document.documentElement.scrollWidth - innerWidth,
     manrope: document.fonts.check('800 30px Manrope'),
   };
 }
 
-async function openContext(browser, identity, viewport) {
-  const ctx = await browser.newContext({ viewport, reducedMotion: 'reduce' });
+async function openContext(browser, identity, viewport, options = {}) {
+  const ctx = await browser.newContext({ viewport, reducedMotion: 'reduce', ...options });
   if (identity) await ctx.addInitScript(value => { window.fixtureIdentity = value; }, identity);
   await ctx.route('**/*', route => {
     const url = route.request().url();
@@ -92,6 +95,14 @@ async function openContext(browser, identity, viewport) {
 }
 
 const preview = '/admin-preview.html';
+const school = 'https://escoladepessoas.com.br/curso/';
+const courseSlugs = {
+  L19: 'primeira-lideranca', L03: 'lideranca-situacional', L20: 'feedback-construtivo', L21: 'pdi-na-pratica',
+};
+const workloadStates = new Set(['L01', 'L02', 'L03', 'L11', 'L14', 'L15', 'L18', 'L19', 'L20', 'L21', 'L22']);
+const revisedMapStates = new Set(['L01', 'L02', 'L15', 'L22']);
+const courseNavigation = [];
+const workload = [];
 const errors = [];
 let browser;
 try {
@@ -99,7 +110,7 @@ try {
   for (const { user, status } of [{ user: null, status: 401 }, { user: 'reader', status: 403 }]) {
     const ctx = await openContext(browser, user, { width: 402, height: 874 });
     const page = await ctx.newPage();
-    for (const suffix of ['#L02', '#DHO05']) {
+    for (const suffix of ['#L02', '#DHO05', ...Object.keys(courseSlugs).map(id => `#${id}`)]) {
       await page.goto(`${base}${preview}${suffix}`);
       await page.getByText('Acesso exclusivo para administradores autenticados.').waitFor();
       assert.equal(await page.locator('.screen').count(), 0);
@@ -107,13 +118,21 @@ try {
         headers: user ? { Authorization: `Bearer ${user}` } : {},
       });
       assert.equal(direct.status(), status);
-      assert.doesNotMatch(await direct.text(), /Camila Duarte|data:image/);
+      assert.doesNotMatch(await direct.text(), /Camila Duarte|data:image|escoladepessoas\.com\.br/);
     }
     await ctx.close();
   }
 
   for (const [label, viewport] of [['desktop', { width: 1920, height: 1080 }], ['mobile', { width: 402, height: 874 }]]) {
-    const ctx = await openContext(browser, 'manager', viewport);
+    const ctx = await openContext(browser, 'manager', viewport, label === 'mobile' ? { hasTouch: true, isMobile: true } : {});
+    const schoolRequests = [];
+    await ctx.route(`${school}**`, async route => {
+      const request = route.request();
+      const headers = await request.allHeaders();
+      schoolRequests.push({ url: request.url(), method: request.method(), referrer: headers.referer ?? null, authorization: headers.authorization ?? null });
+      // Capture the actual top-level request; this is not the provider response.
+      await route.fulfill({ contentType: 'text/html', body: '<title>Destino interceptado no teste</title>' });
+    });
     const comparison = await openContext(browser, null, viewport);
     const appPage = await ctx.newPage();
     const reference = await comparison.newPage();
@@ -125,6 +144,41 @@ try {
     await appPage.locator('#L02').waitFor();
     assert.equal(await appPage.locator('#L02 [role=progressbar]').getAttribute('aria-valuenow'), '0');
     assert.equal(await appPage.locator('#L02 .current').count(), 1);
+    assert.equal(schoolRequests.length, 0, `${label}: no prefetch`);
+    const maps = [['L02', 'L19', '0'], ['L01', 'L03', '1'], ['L15', 'L20', '2'], ['L22', 'L21', '3']];
+    for (const [mapId, courseId, progress] of maps) {
+      await appPage.goto(`${base}${preview}#${mapId}`);
+      const meter = appPage.locator(`#${mapId} [role=progressbar]`);
+      assert.equal(await meter.getAttribute('aria-valuenow'), progress);
+      const slug = courseSlugs[courseId];
+      const expected = `${school}${slug}/`;
+      assert.equal(await appPage.locator(`#${mapId} a.button.primary[target="_blank"]`).getAttribute('href'), expected);
+      await appPage.locator(`#${mapId} .lesson.current`).click();
+      const courseLink = appPage.locator(`#${courseId} a.button.primary`);
+      assert.equal(await courseLink.getAttribute('href'), expected);
+      assert.equal(await courseLink.getAttribute('rel'), 'noopener noreferrer');
+      assert.equal(await courseLink.getAttribute('aria-description'), 'Abre em uma nova aba.');
+      const sourceURL = appPage.url();
+      const [destination] = await Promise.all([
+        ctx.waitForEvent('page'),
+        label === 'mobile' ? courseLink.tap() : courseLink.click(),
+      ]);
+      await destination.waitForURL(expected);
+      assert.equal(await destination.title(), 'Destino interceptado no teste');
+      assert.equal(await destination.evaluate(() => window.opener === null && !document.referrer), true);
+      assert.deepEqual(schoolRequests.at(-1), { url: expected, method: 'GET', referrer: null, authorization: null });
+      assert.equal(appPage.url(), sourceURL);
+      assert.equal(await appPage.locator('dialog[open]').count(), 0);
+      await destination.close();
+      await appPage.goBack();
+      await appPage.locator(`#${mapId}`).waitFor();
+      assert.equal(await meter.getAttribute('aria-valuenow'), progress);
+      courseNavigation.push({ label, courseId, url: expected, unchangedProgress: progress });
+    }
+    assert.equal(schoolRequests.length, maps.length, `${label}: exactly one request per click/tap`);
+    await appPage.goto(`${base}${preview}#L10`);
+    assert.equal(await appPage.locator('#L10 a.button.primary[target="_blank"]').getAttribute('href'), `${school}${courseSlugs.L03}/`);
+    await appPage.goto(`${base}${preview}#L02`);
     const fileChooser = [];
     appPage.on('filechooser', event => fileChooser.push(event));
     const action = (id, type) => appPage.locator(`#${id} [data-action="${type}"]`).first().click();
@@ -204,6 +258,15 @@ try {
       const expected = await reference.evaluate(measurement);
       assert.equal(actual.id, expected.id);
       assert.equal(actual.overflow, 0, `${label} ${id}: horizontal overflow`);
+      if (workloadStates.has(id)) {
+        const section = appPage.locator(`#${id}`);
+        const durationCopy = id === 'L14' ? 'Percurso de exemplo'
+          : id === 'L18' ? 'Cargas horárias a confirmar' : 'Carga a confirmar';
+        assert.doesNotMatch(await section.innerText(), /\b\d+\s*(?:h|horas?|aulas)\b/i);
+        const copyVisible = await section.getByText(durationCopy).last().isVisible();
+        assert.equal(copyVisible, id !== 'L18' || label !== 'mobile', `${label}/${id}: workload label`);
+        workload.push({ label, id, durationCopy, copyVisible });
+      }
       assert.ok(actual.manrope && expected.manrope, `${label}/${id}: fonte aprovada`);
       for (const prop of ['color', 'ink', 'font', 'art']) assert.deepEqual(actual[prop], expected[prop], `${label}/${id}/${prop}`);
       // The preview indicator and portal-safe links are intentional; on L12
@@ -211,8 +274,11 @@ try {
       for (const prop of ['section', 'heading']) {
         const compare = prop === 'section' ? 3 : 4;
         for (let i = 0; i < compare; i++) {
-          assert.ok(Math.abs(actual[prop][i] - expected[prop][i]) <= 3,
-            `${label}/${id}/${prop}[${i}]: ${actual[prop][i]} versus ${expected[prop][i]}`);
+          // The map heading's block width is sized by its subtitle in the flex
+          // row. Compare the unchanged heading text width, not the revised copy.
+          const metric = prop === 'heading' && i === 2 && revisedMapStates.has(id) ? 'headingText' : prop;
+          assert.ok(Math.abs(actual[metric][i] - expected[metric][i]) <= 3,
+            `${label}/${id}/${metric}[${i}]: ${actual[metric][i]} versus ${expected[metric][i]}`);
         }
       }
       for (const [name, p] of [['preview', appPage], ['reference', reference]]) {
@@ -222,16 +288,40 @@ try {
     }
     await comparison.close();
     await ctx.close();
+
+    const invalid = await openContext(browser, 'manager', viewport);
+    const negativePage = await invalid.newPage();
+    await invalid.route(`${base}/api/leadership-preview`, async route => {
+      const response = await route.fetch();
+      const payload = await response.json();
+      delete payload.courseLinks.L19;
+      payload.courseLinks.L03 = `${school}${courseSlugs.L03}/?redirect=https://example.invalid/`;
+      payload.courseLinks.L20 = `${school}${courseSlugs.L21}/`;
+      payload.courseLinks.L21 = 'https://escoladepessoas.com.br.example.invalid/curso/pdi-na-pratica/';
+      await route.fulfill({ response, json: payload });
+    });
+    for (const [id, reason] of [['L19', 'missing'], ['L03', 'query'], ['L20', 'wrong-course'], ['L21', 'wrong-host']]) {
+      await negativePage.goto(`${base}${preview}#${id}`);
+      const section = negativePage.locator(`#${id}`);
+      await section.getByText('Link do curso indisponível. Informe o DHO.').waitFor();
+      const blocked = section.locator('button[data-action=school]');
+      assert.equal(await blocked.isDisabled(), true);
+      assert.equal(await section.locator('a.button.primary').count(), 0);
+      assert.equal(invalid.pages().length, 1);
+      courseNavigation.push({ label, courseId: id, blocked: reason });
+    }
+    await invalid.close();
   }
   const ctx = await openContext(browser, 'manager', { width: 1280, height: 800 });
   const page = await ctx.newPage();
-  await page.goto(`${base}${preview}#DHO05`);
-  await page.locator('#DHO05').waitFor();
+  await page.goto(`${base}${preview}#L19`);
+  await page.locator('#L19 a[target="_blank"]').waitFor();
   profiles.manager.role = 'viewer';
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   await page.getByText('Acesso exclusivo para administradores autenticados.').waitFor();
   assert.equal(await page.locator('.screen').count(), 0);
   profiles.manager.role = 'admin';
+  await page.goto(`${base}${preview}#DHO05`);
   await page.reload();
   await page.locator('#DHO05').waitFor();
   await page.evaluate(() => window.fixtureSwitch(null));
@@ -240,9 +330,9 @@ try {
   assert.equal(await page.locator('.screen').count(), 0);
   assert.deepEqual(errors, []);
   assert.ok(state.incoming.filter(req => req.url.startsWith('/api/leadership-preview')).every(req => ['GET', 'HEAD'].includes(req.method)));
-  console.log(`OWN-244: ${results.length} estados comparados; visitante, colaborador e perda de acesso comprovados por fixtures.`);
+  console.log(`OWN-244: ${results.length} estados comparados; ${workload.length} conferências de carga; ${courseNavigation.length} casos de cursos; visitante, colaborador e perda de acesso comprovados por fixtures.`);
 } finally {
   await browser?.close();
   for (const stop of cleanup.reverse()) await stop();
-  await writeFile(path.join(LEADERSHIP_VISUAL_OUTPUT, 'results.json'), JSON.stringify({ results, errors }, null, 2));
+  await writeFile(path.join(LEADERSHIP_VISUAL_OUTPUT, 'results.json'), JSON.stringify({ results, courseNavigation, workload, errors }, null, 2));
 }
