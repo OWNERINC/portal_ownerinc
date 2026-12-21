@@ -39,8 +39,10 @@ disponível como rota futura, fora da navegação inicial.
   uma receita dos mesmos blocos genéricos, sem importar edições históricas.
 - `api/`: API Express, autorização e persistência PostgreSQL.
 - A [prévia da Trilha do líder](docs/reviews/2026-12-15-leadership-admin-preview.md)
-  demonstra a jornada com dados fictícios e entrega os recursos apenas para
-  administradores já autenticados. Não ativa o piloto nem altera matrículas.
+  entrega os recursos apenas a administradores autenticados. Os botões abrem
+  os quatro cursos da Escola de Pessoas Sólides;
+  progresso e certificados da prévia continuam fictícios. Não ativa o piloto
+  nem altera matrículas.
 - `cron/`: processamento diário de notificações mensais e, quando habilitado, fila de envios únicos a cada minuto.
 - `firebase-emulator/`: imagem do Auth Emulator usada apenas no perfil local.
 - `nginx/`: publicação do frontend e proxy de `/api` e `/uploads`.

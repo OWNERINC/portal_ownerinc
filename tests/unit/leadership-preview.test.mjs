@@ -2,16 +2,50 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { apiRequire, createDependencyHarness } from '../helpers/api-dependency-harness.mjs';
+import { schoolCourseDestination } from '../../public/js/preview-simulation.js';
 
 const path = '/api/leadership-preview';
+const destinations = {
+  L19: 'https://escoladepessoas.com.br/curso/primeira-lideranca/',
+  L03: 'https://escoladepessoas.com.br/curso/lideranca-situacional/',
+  L20: 'https://escoladepessoas.com.br/curso/feedback-construtivo/',
+  L21: 'https://escoladepessoas.com.br/curso/pdi-na-pratica/',
+};
 const auth = token => `Bearer ${token}`;
 const privateHeaders = res => {
   assert.equal(res.headers['cache-control'], 'private, no-store');
   assert.match(res.headers.vary, /\bAuthorization\b/i);
 };
 const noFixture = res => {
-  assert.doesNotMatch(res.text ?? '', /Camila Duarte|Liderança situacional|data:image|class="screen/);
+  assert.doesNotMatch(res.text ?? '', /Camila Duarte|Liderança situacional|data:image|class="screen|escoladepessoas\.com\.br\/curso\//);
 };
+
+test('school CTAs accept only the exact approved HTTPS URL for their course', () => {
+  for (const [screen, course] of Object.entries({
+    L02: 'L19', L19: 'L19', L01: 'L03', L03: 'L03', L10: 'L03',
+    L15: 'L20', L20: 'L20', L22: 'L21', L21: 'L21',
+  })) {
+    const expected = destinations[course];
+    assert.equal(schoolCourseDestination(screen, destinations), expected);
+    for (const candidate of [
+      null, '', [expected], `${expected} `, ` ${expected}`, expected.slice(0, -1),
+      expected.replace('https:', 'http:'), expected.replace('.com.br', '.com.br.invalid'),
+      expected.replace('.com.br', '.com.br:443'), expected.replace('://', '://user@'),
+      expected.replace('/curso/', '/curso/../curso/'),
+      expected.replace('curso', '%63urso'), `${expected}?next=https://example.invalid/`, `${expected}#`,
+      'https://escoladepessoas.com.br/', '//escoladepessoas.com.br/curso/primeira-lideranca/',
+      'javascript:void(0)', ...Object.values(destinations).filter(url => url !== expected),
+    ]) {
+      assert.equal(schoolCourseDestination(screen, { ...destinations, [course]: candidate }), null);
+    }
+    for (const links of [undefined, null, {}, 'not-a-map', Object.create(destinations)]) {
+      assert.equal(schoolCourseDestination(screen, links), null);
+    }
+  }
+  for (const screen of ['L04', 'DHO05', 'constructor', undefined]) {
+    assert.equal(schoolCourseDestination(screen, { ...destinations, [screen]: destinations.L19 }), null);
+  }
+});
 
 test('real Portal middleware authorizes the private preview only for current active admins', async t => {
   const { request, profiles, state } = await createDependencyHarness(t, { leadershipPreview: true });
@@ -28,9 +62,18 @@ test('real Portal middleware authorizes the private preview only for current act
   privateHeaders(admin);
   assert.equal(admin.headers.etag, undefined);
   assert.match(admin.body.markup, /Camila Duarte/);
+  assert.deepEqual(admin.body.courseLinks, destinations);
+  assert.doesNotMatch(admin.body.markup, /href="https:\/\/escoladepessoas\.com\.br\//);
   assert.match(admin.body.styles, /data:image\/png;base64/);
   assert.doesNotMatch(admin.body.styles, /@import|assets\/paisagem/);
   assert.doesNotMatch(admin.body.markup, /<(?:script|iframe|input)\b|Owner News|Editor CMS|\son[a-z]+=/i);
+  const [leader, dho] = admin.body.markup.split('<!-- DHO01');
+  assert.doesNotMatch(leader, /\b\d+\s*(?:h|horas?|aulas)\b/i, 'the participant preview must not assert unverified course totals');
+  assert.equal([...leader.matchAll(/Carga a confirmar/g)].length, 9);
+  assert.match(leader, /Cargas horárias a confirmar/);
+  assert.equal([...leader.matchAll(/Percurso de exemplo/g)].length, 5);
+  assert.equal([...leader.matchAll(/em 30 dias/g)].length, 2, 'the PDI practice horizon is not a course duration');
+  assert.match(dho, /Liderança situacional\s*·\s*2 h<\/span><small>EXEMPLO\s*·\s*SEM VALOR OFICIAL/);
   const states = [...admin.body.markup.matchAll(/class="screen [^"]+" id="([A-Z0-9]+)"/g)].map(m => m[1]).sort();
   assert.deepEqual(states, [
     ...Array.from({ length: 10 }, (_, i) => `DHO${String(i + 1).padStart(2, '0')}`),

@@ -8,6 +8,86 @@ e 10 de DHO, inclusive os casos de indisponibilidade, alteração de curso, ajus
 fila vazia e conclusão. Os links compartilháveis dentro do Portal usam
 `/admin-preview.html#L02` ou `/admin-preview.html#DHO05`, por exemplo.
 
+## Cursos da Escola de Pessoas Sólides (21/12/2026)
+
+Sobre a base da [PR #115](https://github.com/OWNERINC/portal_ownerinc/pull/115),
+o atalho, a apresentação aprovada e a restrição a administradores permanecem.
+
+Mapa, detalhe e a tela de ajuda L10 (Liderança Situacional) abrem o curso exato
+em nova aba. O JSON dos links acompanha o conteúdo protegido; o navegador
+só cria o link se o HTTPS, domínio e caminho couberem **exatamente** na lista
+daquela etapa. Destino ausente ou divergente mantém a ação desabilitada e mostra
+“Link do curso indisponível. Informe o DHO.” Não há redirecionador no Portal,
+SSO, envio de token, identidade ou referenciador ao fornecedor. Nenhum clique
+libera etapa, simula fim de curso ou grava progresso. O índice e os demais
+cenários independentes e rotulados de demonstração continuam fictícios.
+
+### Carga dos cursos: conferência da fonte pública
+
+| Etapa | Página pública do curso | Prévia anterior | Texto visível na página | Metadado JSON-LD na mesma página |
+| --- | --- | --- | --- | --- |
+| L19 (controle) | [Primeira Liderança](https://escoladepessoas.com.br/curso/primeira-lideranca/) | 3 h | 3 h no destaque e na ementa | `PT1H` |
+| L03 | [Liderança Situacional](https://escoladepessoas.com.br/curso/lideranca-situacional/) | 2 h | 3 h no destaque, na ementa e no FAQ | `PT1H` |
+| L20 | [Feedback construtivo](https://escoladepessoas.com.br/curso/feedback-construtivo/) | 2 h | 3 horas no destaque e na ementa | `PT1H` |
+| L21 | [PDI na prática](https://escoladepessoas.com.br/curso/pdi-na-pratica/) | 1 h | 3 h no destaque e na ementa | `PT1H` |
+
+Em 21/12/2026, as quatro URLs responderam `200`, sem redirecionamento HTTP
+nem tela de login no GET anônimo. O HTML público confirmou as apresentações
+dos cursos e chamadas de inscrição; **não** comprova acesso às aulas,
+matrícula, autenticação no ambiente de ensino ou emissão de certificado.
+Em cada documento, `courseWorkload: "PT1H"` aparece no `CourseInstance` do
+`Course` correspondente. O texto público ao
+leitor e o metadado divergem, inclusive em L19, cujo número antigo coincidia
+com o texto visível. Nenhuma das duas durações foi adotada como carga aprovada.
+
+Mapas, detalhes e aviso de etapa bloqueada mostram **Carga a confirmar**.
+A ajuda e a conclusão da prévia não somam horas nem aulas fictícias; a ordem,
+o total de quatro cursos e o progresso demonstrativo permanecem. Os certificados
+de exemplo marcados **SEM VALOR OFICIAL** não foram modificados. Os 30 dias da
+prática opcional de PDI não são carga do curso nem prazo da trilha. A ficha do
+DHO e regras de prazos não são aprovadas por esta conferência. Nenhuma inscrição
+foi acionada e nenhuma URL foi substituída.
+
+Verificação local: `npm run verify` cobre o contrato com a API e a rejeição
+de URLs divergentes. `check-leadership-preview.mjs` usa o clique desktop e o
+toque no Chromium emulado no celular para validar a requisição de navegação
+dos quatro links; a resposta externa é interceptada no teste, sem enviar
+dados sintéticos ao fornecedor. O ensaio também cobre destino ausente,
+parâmetro extra, curso trocado e host inválido, sem liberar progresso.
+`check-leadership-navigation.mjs` cobre o menu e a negativa para perfis
+sem acesso. Nenhum desses ensaios usa contas reais.
+
+**Resultado local da entrega dos links:** `npm run verify` com 1.352 aprovados, 5 pulados e
+0 falhas; `git diff --check` sem erros. No Chromium, 64 comparações visuais,
+8 navegações de cursos e 8 casos inválidos (1920 × 1080 e 402 × 874);
+26 evidências adicionais de menu/acesso (1440 × 900 e 390 × 844).
+
+**Resultado local da correção de carga:** `npm run verify` manteve 1.352
+aprovações, 5 pulos e 0 falhas. `git diff --check` passou. No Chromium,
+64 comparações visuais, 22 conferências da apresentação de carga e 16 casos dos
+links passaram. Nos mapas, a legenda nova pode alargar o bloco flex; a
+comparação da largura mede o texto do título, com a mesma tolerância,
+sem dispensar posição, altura, arte ou overflow.
+
+### Caminho de revisão e publicação
+
+A [publicação da PR #115](https://github.com/OWNERINC/portal_ownerinc/actions/runs/49633590025)
+foi da correção do atalho, não desta revisão de links e cargas. Conforme o
+[workflow de CI](../../.github/workflows/ci.yml) e o
+[guia de deployment](../operations/deployment.md#deploy-automático-da-main),
+a PR valida sem publicar; só `push` ou `workflow_dispatch` na `main`, após
+`validate`, habilita o job `deploy-production` no ambiente `production`.
+A release empacota o SHA exato e os digests de API/cron, com backup, migration,
+readiness, smoke e rollback no fluxo oficial. O merge aciona esse fluxo;
+teste local não comprova publicação.
+
+O pacote promove a aplicação; o recorte de público é a barreira existente
+do Conecta, não um filtro de usuários no CI. Após eventual promoção, conferir
+revisão e acesso com administrador existente, colaborador e visitante
+(menu, URL direta e API), além de revalidação e cache privado.
+Autenticação e acesso às aulas dependem de uma verificação posterior autorizada.
+Não se autoriza turma, revisor novo ou processamento de certificados.
+
 ## Fronteira de acesso
 
 - `/admin-preview.html` é apenas um shell neutro público sem as telas, textos de
@@ -34,7 +114,8 @@ fila vazia e conclusão. Os links compartilháveis dentro do Portal usam
 - O envio usa exclusivamente exemplos; a orientação do DHO é fixa, não um
   campo para dados reais. Aprovações, reenvios e progresso são cenários
   demonstrativos navegáveis, não estados da turma nem grants de revisão. Não
-  há migrations, mutações, matrículas, uso da Sólides ou mudança no Resend.
+  há migrations, mutações, matrículas, integração de dados com a Sólides ou
+  mudança no Resend.
 
 ## Verificação reproduzível
 

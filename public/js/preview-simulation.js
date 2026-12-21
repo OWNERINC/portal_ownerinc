@@ -1,6 +1,27 @@
-// Presentation controller only. The API supplies all screens, imagery and styling
-// after verifying authorization. No files, browser storage or writes are used.
-export function mountPreview({ markup, styles }, logout) {
+// Each existing course CTA is bound to its own stage, including the map and help
+// variants. Never infer a destination from progress, a hash or a URL parameter.
+const schoolCourses = new Map([
+  ['L19', 'primeira-lideranca'],
+  ['L03', 'lideranca-situacional'],
+  ['L20', 'feedback-construtivo'],
+  ['L21', 'pdi-na-pratica'],
+]);
+const courseAliases = new Map([
+  ['L02', 'L19'], ['L01', 'L03'], ['L10', 'L03'], ['L15', 'L20'], ['L22', 'L21'],
+]);
+
+export function schoolCourseDestination(screenId, links) {
+  const id = courseAliases.get(screenId) ?? screenId;
+  const slug = schoolCourses.get(id);
+  if (!slug || !links || typeof links !== 'object') return null;
+  const expected = `https://escoladepessoas.com.br/curso/${slug}/`;
+  // Match the exact approved URL before constructing anything navigable.
+  return Object.hasOwn(links, id) && links[id] === expected ? expected : null;
+}
+
+// The API supplies the screens and approved destinations after authorization.
+// Opening a course does not record progress or complete a stage.
+export function mountPreview({ markup, styles, courseLinks }, logout) {
   const template = document.createElement('template');
   template.innerHTML = markup; // Reviewed, versioned, same-origin API template; never user/editor content.
   const root = document.createElement('div');
@@ -10,6 +31,25 @@ export function mountPreview({ markup, styles }, logout) {
   const $ = (selector, context = root) => context.querySelector(selector);
   const all = (selector, context = root) => [...context.querySelectorAll(selector)];
   const views = new Map(all('.screen').map(node => [node.id, node]));
+  for (const button of all('button[data-action="school"]')) {
+    const href = schoolCourseDestination(button.closest('.screen')?.id, courseLinks);
+    if (!href) {
+      button.disabled = true;
+      const note = document.createElement('p');
+      note.className = 'note';
+      note.textContent = 'Link do curso indisponível. Informe o DHO.';
+      button.parentElement.after(note);
+      continue;
+    }
+    const link = document.createElement('a');
+    link.className = button.className;
+    link.href = href;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.setAttribute('aria-description', 'Abre em uma nova aba.');
+    link.append(...button.childNodes);
+    button.replaceWith(link);
+  }
   const maps = ['L02', 'L01', 'L15', 'L22', 'L14'];
   const lessons = ['L19', 'L03', 'L20', 'L21'];
   const getLabel = id => views.get(id).getAttribute('aria-label');
@@ -175,13 +215,6 @@ export function mountPreview({ markup, styles }, logout) {
       case 'revisit': return showDialog(getLabel(lessons[index]), 'Etapa aprovada no exemplo.', [
         ['Ver o curso', () => go(lessons[index], true)], ['Voltar ao mapa', home],
       ]);
-      case 'school': {
-        const lesson = lessons.includes(screen.id) ? lessons.indexOf(screen.id) : Math.min(3, stage);
-        return showDialog(getLabel(lessons[lesson]), 'A prévia não abre nem autentica na Sólides.', [
-          ['Simular fim do curso', () => simulateCertificate(lesson)],
-          ['Ver etapa', () => go(lessons[lesson])],
-        ]);
-      }
       case 'submit-file': return simulateCertificate(lessons.includes(screen.id) ? lessons.indexOf(screen.id) : Math.min(3, stage));
       case 'no-certificate':
         if (stage === 1) return go('L10');
