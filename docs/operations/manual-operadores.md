@@ -806,3 +806,7 @@ Confira endereço e spam. **Entregas recentes** mostra notificações: `sent` n�
 Espere a imagem carregar, reduza textos cortados e confira os limites. Abra o arquivo baixado para conferir e salve também a versão editável no histórico.
 
 **Release candidata:** 18/11/2026, `feat/portal-welcome`, sobre `31de914`. Não atesta deploy, entrega externa de e-mail nem substitui o Código de Ética.
+
+### Novos cards de aniversariante
+
+O novo modelo centraliza o cabeçalho, amplia a foto circular nos três tamanhos e posiciona a data imediatamente abaixo do nome em Novelin, com o logotipo centralizado no rodape. Cards anteriores preservam o desenho salvo e o formato original.

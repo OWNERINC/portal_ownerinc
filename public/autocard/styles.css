@@ -273,3 +273,15 @@ body.autocard-page{background:var(--bg);color:var(--text);font-family:var(--font
   .autocard-page .saved-card { grid-template-columns: minmax(0, 1fr); padding: 16px; }
   .autocard-page .saved-card .actions { grid-column: 1; grid-row: 3; margin-top: 8px; }
 }
+
+/* New birthday cards only; legacy compositions remain unchanged. */
+.birthday-centered .card-kicker{justify-content:center;text-align:center}
+.birthday-centered .birthday-photo{align-self:center;margin:auto auto 0}
+.birthday-centered .birthday-identity{width:100%;text-align:center;margin:12px auto auto}
+.birthday-centered .birthday-identity h2{margin:0 0 5px;overflow-wrap:anywhere}
+.birthday-centered .birthday-date{font-family:inherit;font-weight:700;font-size:clamp(16px,2vw,24px);line-height:1.15;letter-spacing:-.035em;margin:0;color:inherit}
+
+.autocard-page .birthday-centered .birthday-identity h2,.autocard-page .birthday-centered .birthday-date{font-family:Novelin,Arial,sans-serif;font-weight:700}
+
+.autocard-page .birthday-centered .card-footer{justify-content:center;text-align:center}
+.autocard-page .birthday-centered .card-footer span:empty{display:none}

@@ -36,6 +36,7 @@ for (const template of ['comunicado', 'vaga', 'aniversariante', 'novo_funcionari
       assert.equal(payload.icon, defaultIcon, 'the default is not replaced in the test');
       assert.equal(payload.illustration, null);
       assert.equal(payload.values._format, 'portrait');
+      assert.equal(payload.values._birthdayLayout, template === 'aniversariante' ? 'centered-v1' : undefined);
       assert.deepEqual(payload.values._fontScale, { titulo: method === 'POST' ? 115 : 125 });
       assert.deepEqual(Object.keys(payload).sort(), ['icon', 'illustration', 'mediaCrop', 'mediaId', 'mediaSize', 'mode', 'name', 'template', 'values', 'variant']);
       const { id, ...saved } = response.body;
