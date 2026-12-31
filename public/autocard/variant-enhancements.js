@@ -56,7 +56,11 @@ function applyVariant() {
     const dimensions = renderedWidth > 0 && renderedWidth <= 500
       ? { small: 130, medium: 165, large: 195 }
       : { small: 155, medium: 190, large: 225 };
-    const dimension = renderedWidth > 0 ? Math.min(dimensions[size] || dimensions.medium, renderedWidth) : dimensions[size] || dimensions.medium;
+    const centered = Boolean(variantCanvas.querySelector('.birthday-centered'));
+    const ratio = { small: 0.48, medium: 0.58, large: 0.64 };
+    const dimension = centered && renderedWidth > 0
+      ? Math.round(renderedWidth * (ratio[size] || ratio.medium))
+      : renderedWidth > 0 ? Math.min(dimensions[size] || dimensions.medium, renderedWidth) : dimensions[size] || dimensions.medium;
     const photo = variantCanvas.querySelector('.birthday-photo');
     if (photo) {
       setImportant(photo, 'width', `${dimension}px`);

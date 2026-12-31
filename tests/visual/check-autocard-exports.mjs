@@ -85,7 +85,7 @@ try {
   }
   const targets = {
     comunicado: { titulo:'h2', subtitulo:'.sub', regraPrincipal:'.highlight', corpo:'.body' },
-    aniversariante: { titulo:'h2', data:'.card-kicker span' },
+    aniversariante: { titulo:'h2', data:'.birthday-date' },
     novo_funcionario: { titulo:'h2', subtitulo:'.sub', data:'.employee-start strong', corpo:'.body' },
     vaga: { titulo:'h2', subtitulo:'.sub', descricao:'.vacancy-description p',
       requisitos:'.vacancy-sections > div:first-child .requirements span',
